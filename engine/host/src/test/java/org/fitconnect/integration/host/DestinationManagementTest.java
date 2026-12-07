@@ -115,10 +115,11 @@ class DestinationManagementTest {
     void backupExtrasUseTheSdkAndKeepCallbackSecretsOutOfPreviewsAndHistory() throws Exception {
         var remote = new Remote();
         var manager = new DestinationManagement(ApiVersion.V3, remote);
-        remote.normalizeResponse = value -> {
-            if (value.get("senderAccessRestricted") instanceof JsonObject access)
-                access.remove("allowedSenders");
-        };
+        remote.normalizeResponse =
+                value -> {
+                    if (value.get("senderAccessRestricted") instanceof JsonObject access)
+                        access.remove("allowedSenders");
+                };
         String secret = "synthetic-callback-secret-of-at-least-32-characters";
         try (var registry = registry();
                 var session = session(registry, ApiVersion.V3, remote)) {

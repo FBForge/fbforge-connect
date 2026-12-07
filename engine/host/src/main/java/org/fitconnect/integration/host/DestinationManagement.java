@@ -392,31 +392,23 @@ final class DestinationManagement {
         return state;
     }
 
-    private static void verifyResult(
-            AuthenticatedSession session, Pending row, JsonObject result) {
+    private static void verifyResult(AuthenticatedSession session, Pending row, JsonObject result) {
         if (!row.id().equals(optional(result, "destinationId"))) throw error("invalid_resource");
         for (String field : row.patch().keySet()) {
-            if (Set.of("publicServices", "processMessages", "metadataVersions")
-                    .contains(field)) {
+            if (Set.of("publicServices", "processMessages", "metadataVersions").contains(field)) {
                 var projected = new JsonObject();
                 projected.add(field, result.get(field));
                 var returned =
                         StrictJson.object(
-                                session.canonicalDestinationMutation(
-                                        "patch", projected.toString()),
+                                session.canonicalDestinationMutation("patch", projected.toString()),
                                 65536);
                 var intended =
                         StrictJson.object(
                                 session.canonicalDestinationMutation(
                                         "patch",
-                                        "{\""
-                                                + field
-                                                + "\":"
-                                                + row.patch().get(field)
-                                                + "}"),
+                                        "{\"" + field + "\":" + row.patch().get(field) + "}"),
                                 65536);
-                if (!normalizedReplyStandards(returned)
-                        .equals(normalizedReplyStandards(intended)))
+                if (!normalizedReplyStandards(returned).equals(normalizedReplyStandards(intended)))
                     throw error("invalid_resource");
             } else if (!matchesField(field, row.patch().get(field), result.get(field)))
                 throw error("invalid_resource");
