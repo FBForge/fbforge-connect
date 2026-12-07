@@ -300,7 +300,7 @@ final class DestinationManagement {
                 failed = true;
                 continue;
             }
-            boolean[] dispatched = {false};
+            boolean[] dispatched = {false}, acknowledged = {false};
             ResourceExchange oneShot =
                     new ResourceExchange() {
                         public String get(String u, Map<String, String> h) {
@@ -335,43 +335,30 @@ final class DestinationManagement {
                                                 ? "resource_denied"
                                                 : "resource_unavailable",
                                         response.status());
+                            acknowledged[0] = true;
                             return response;
                         }
                     };
             try {
-                var result =
-                        StrictJson.object(
-                                session.patchOwnDestination(
-                                        row.id(), row.patch().toString(), oneShot),
-                                64 * 1024);
-                if (!dispatched[0] || !row.id().equals(optional(result, "destinationId")))
-                    throw error("invalid_resource");
-                for (String field : row.patch().keySet()) {
-                    if (Set.of("publicServices", "processMessages", "metadataVersions")
-                            .contains(field)) {
-                        var projected = new JsonObject();
-                        projected.add(field, result.get(field));
-                        var returned =
-                                StrictJson.object(
-                                        session.canonicalDestinationMutation(
-                                                "patch", projected.toString()),
-                                        65536);
-                        var intended =
-                                StrictJson.object(
-                                        session.canonicalDestinationMutation(
-                                                "patch",
-                                                "{\""
-                                                        + field
-                                                        + "\":"
-                                                        + row.patch().get(field)
-                                                        + "}"),
-                                        65536);
-                        if (!normalizedReplyStandards(returned)
-                                .equals(normalizedReplyStandards(intended)))
-                            throw error("invalid_resource");
-                    } else if (!Objects.equals(
-                            DestinationExtras.readable(row.patch()).get(field), result.get(field)))
-                        throw error("invalid_resource");
+                try {
+                    var result =
+                            StrictJson.object(
+                                    session.patchOwnDestination(
+                                            row.id(), row.patch().toString(), oneShot),
+                                    64 * 1024);
+                    if (!dispatched[0]) throw error("invalid_resource");
+                    verifyResult(session, row, result);
+                } catch (SessionException failure) {
+                    // A confirmed HTTP 200 can have an incomplete or incompatible SDK response.
+                    // Verify the exact owned destination once, without replaying the PATCH.
+                    if (!acknowledged[0] || !"invalid_resource".equals(failure.code()))
+                        throw failure;
+                    try {
+                        verifyResult(session, row, read(session, row.id()));
+                    } catch (Exception readbackFailure) {
+                        // A failed read cannot establish that the earlier write was rejected.
+                        throw failure;
+                    }
                 }
                 rows.set(i, outcome(row.view(), "updated", null));
             } catch (Exception failure) {
@@ -403,6 +390,63 @@ final class DestinationManagement {
                         uncertain ? "uncertain" : failed ? "partial" : "completed",
                         List.copyOf(rows));
         return state;
+    }
+
+    private static void verifyResult(
+            AuthenticatedSession session, Pending row, JsonObject result) {
+        if (!row.id().equals(optional(result, "destinationId"))) throw error("invalid_resource");
+        for (String field : row.patch().keySet()) {
+            if (Set.of("publicServices", "processMessages", "metadataVersions")
+                    .contains(field)) {
+                var projected = new JsonObject();
+                projected.add(field, result.get(field));
+                var returned =
+                        StrictJson.object(
+                                session.canonicalDestinationMutation(
+                                        "patch", projected.toString()),
+                                65536);
+                var intended =
+                        StrictJson.object(
+                                session.canonicalDestinationMutation(
+                                        "patch",
+                                        "{\""
+                                                + field
+                                                + "\":"
+                                                + row.patch().get(field)
+                                                + "}"),
+                                65536);
+                if (!normalizedReplyStandards(returned)
+                        .equals(normalizedReplyStandards(intended)))
+                    throw error("invalid_resource");
+            } else if (!matchesField(field, row.patch().get(field), result.get(field)))
+                throw error("invalid_resource");
+        }
+    }
+
+    private static boolean matchesField(String field, JsonElement intended, JsonElement returned) {
+        if ("callback".equals(field)) {
+            if (intended.isJsonNull()) return returned == null || returned.isJsonNull();
+            return intended instanceof JsonObject expected
+                    && returned instanceof JsonObject actual
+                    && Objects.equals(expected.get("url"), actual.get("url"));
+        }
+        if ("senderAccessRestricted".equals(field)
+                && intended instanceof JsonObject expected
+                && returned instanceof JsonObject actual)
+            return normalizedSenderAccess(expected).equals(normalizedSenderAccess(actual));
+        return Objects.equals(intended, returned);
+    }
+
+    private static JsonObject normalizedSenderAccess(JsonObject value) {
+        var copy = value.deepCopy();
+        for (String key : List.of("allowedSenders", "allowedSenderDestinations")) {
+            var entries = copy.get(key);
+            if (entries != null
+                    && (entries.isJsonNull()
+                            || entries instanceof JsonArray array && array.isEmpty()))
+                copy.remove(key);
+        }
+        return copy;
     }
 
     // Supported reply schemas are membership, not preference. Keep the dispatched request exact,

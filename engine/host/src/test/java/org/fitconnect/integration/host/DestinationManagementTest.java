@@ -115,6 +115,10 @@ class DestinationManagementTest {
     void backupExtrasUseTheSdkAndKeepCallbackSecretsOutOfPreviewsAndHistory() throws Exception {
         var remote = new Remote();
         var manager = new DestinationManagement(ApiVersion.V3, remote);
+        remote.normalizeResponse = value -> {
+            if (value.get("senderAccessRestricted") instanceof JsonObject access)
+                access.remove("allowedSenders");
+        };
         String secret = "synthetic-callback-secret-of-at-least-32-characters";
         try (var registry = registry();
                 var session = session(registry, ApiVersion.V3, remote)) {
@@ -143,6 +147,42 @@ class DestinationManagementTest {
                                                     + B
                                                     + "\"]}}",
                                             A)));
+        }
+    }
+
+    @Test
+    void incompleteSuccessfulPatchResponseUsesOneReadbackWithoutRepeatingTheWrite()
+            throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse = value -> value.remove("publicForRouting");
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("completed", result.status());
+            assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A, "GET " + A), remote.calls);
+        }
+    }
+
+    @Test
+    void unsuccessfulReadbackRemainsUncertainAndStopsFurtherWrites() throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse =
+                value -> {
+                    value.remove("publicForRouting");
+                    remote.documents.get(A).remove("publicForRouting");
+                };
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A, B));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("uncertain", result.status());
+            assertEquals(1, remote.patches.size());
+            assertEquals(
+                    List.of("uncertain", "skipped"),
+                    result.changes().stream().map(DestinationManagement.Change::status).toList());
         }
     }
 
