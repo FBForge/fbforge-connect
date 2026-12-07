@@ -81,10 +81,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             return Err(error.into());
         }
+        // A superseded or modified engine must be replaced, not skipped just because
+        // clamd.exe exists. Keep the fixture disabled until explicitly enabled below.
+        let resources = root.join("bundled");
+        fs::create_dir(&resources)?;
+        let bundled = resources.join("component.zip");
+        if fs::hard_link(&package, &bundled).is_err() {
+            fs::copy(&package, &bundled)?;
+        }
+        let old_marker = runtime.current().join("engine/old-engine-fixture");
+        fs::write(&old_marker, b"simulated previous installation")?;
+        assert!(!runtime.preferences.enabled);
+        runtime.adopt_bundled(&resources)?;
+        assert!(!old_marker.exists());
+        assert!(!runtime.preferences.enabled);
+        fs::remove_dir_all(&resources)?;
         let port = runtime
             .enable(true)?
             .ok_or("scanner_acceptance_not_ready")?;
         assert!(runtime.status().ready);
+        let component = fbforge_connect_native_contracts::scanner_package::component()?;
+        let engine = runtime.current().join("engine");
+        let version = std::process::Command::new(engine.join("clamd.exe"))
+            .arg("--version")
+            .current_dir(&engine)
+            .output()?;
+        assert!(version.status.success());
+        assert!(String::from_utf8(version.stdout)?
+            .starts_with(&format!("ClamAV {}", component.version)));
+
         assert_eq!(
             scan(port, b"Fiktive saubere Integrations-Testdatei.")?,
             "stream: OK"

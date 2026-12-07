@@ -2,6 +2,8 @@
 
 ## 0.4.0 (unveröffentlicht)
 
+- Sicherheitsupdate für den optionalen lokalen Scanner auf ClamAV 1.5.5. Das Setup ersetzt eine bereits installierte Scan-Engine und behält neuere, verifizierte Virensignaturen.
+
 - Profile der anderen API ausdrücklich für Tests übernehmen, die Nachrichtenauswahl unter der Antwortoption anzeigen und aktive Tests mit gespeichertem Fortschritt schließen.
 - Destinations in Gruppen auswählen und direkt aus der Übersicht sichern. Sicherungsdateien anhand von Name, ID und Aufnahmezeit erkennen. Verwaltungsrechte erst anhand tatsächlicher Berechtigungsnachweise beurteilen. Routing, Absenderfreigaben, Kontaktkopien und Callback in der Bearbeitung anbieten. Die dokumentierten Antwortkanäle je Leistung konfigurieren, ohne andere Kanäle beim Ändern der FIT-Connect-Schemata zu verlieren.
 - Generierte Antwortschemas und Entwürfe im geschützten Profil aufbewahren und über ihre URI automatisch lokal verwenden. Import und Export bleiben möglich. Vorhandene Definitionen nur nach Bestätigung ersetzen.

@@ -27,7 +27,7 @@ ring erzeugt außerdem zufällige Kennungen für Zustellpunkt-Sicherungen.
 
 ## Optionale ClamAV-Komponente (ab 0.3.0)
 
-Das Windows-Setup kann unveränderte offizielle ClamAV-1.5.4-Dateien einschließlich
+Das Windows-Setup kann unveränderte offizielle ClamAV-1.5.5-Dateien einschließlich
 Bibliotheken und datierter Virendatenbanken enthalten. ClamAV steht unter GPL-2.0;
 die mitgelieferten Bibliotheken haben eigene Hinweise. Die Originaldateien
 `COPYING.txt` und `COPYING/` begleiten die Komponente. Der Release enthält außerdem
