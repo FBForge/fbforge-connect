@@ -336,19 +336,9 @@ final class DestinationManagement {
                                                 ? "resource_denied"
                                                 : "resource_unavailable",
                                         response.status());
-                            // The SDK can serialize a default value for an absent wire field.
-                            // Keep only field names, never the acknowledgement body or values.
-                            var wire = StrictJson.object(response.body(), 64 * 1024);
-                            if (!new JsonPrimitive(row.id()).equals(wire.get("destinationId")))
-                                throw error("invalid_resource");
-                            for (String field : row.patch().keySet()) {
-                                var actual = wire.get(field);
-                                if (actual != null
-                                        && actual.isJsonNull()
-                                        && !row.patch().get(field).isJsonNull())
-                                    throw error("invalid_resource");
-                            }
-                            responseMembers.addAll(wire.keySet());
+                            responseMembers.addAll(
+                                    DestinationPatchVerification.responseMembers(
+                                            row.id(), row.patch(), response.body()));
                             return response;
                         }
                     };
@@ -361,9 +351,11 @@ final class DestinationManagement {
                 if (!responseMembers.contains("destinationId")) throw error("invalid_resource");
                 // Only an omission permits a readback. A contradictory acknowledgement
                 // remains uncertain, even if a subsequent GET would happen to match.
-                if (!verifyResult(session, row, result, responseMembers)) {
+                if (!DestinationPatchVerification.matches(
+                        session, row.id(), row.patch(), result, responseMembers)) {
                     try {
-                        verifyResult(session, row, read(session, row.id()), null);
+                        DestinationPatchVerification.matches(
+                                session, row.id(), row.patch(), read(session, row.id()), null);
                     } catch (Exception readbackFailure) {
                         // A failed read cannot establish that the earlier write was rejected.
                         throw error("invalid_resource");
@@ -399,92 +391,6 @@ final class DestinationManagement {
                         uncertain ? "uncertain" : failed ? "partial" : "completed",
                         List.copyOf(rows));
         return state;
-    }
-
-    private static boolean verifyResult(
-            AuthenticatedSession session,
-            Pending row,
-            JsonObject result,
-            Set<String> responseMembers) {
-        if (!row.id().equals(optional(result, "destinationId"))) throw error("invalid_resource");
-        boolean complete = true;
-        for (String field : row.patch().keySet()) {
-            if (responseMembers != null && !responseMembers.contains(field)) {
-                complete = false;
-                continue;
-            }
-            if (Set.of("publicServices", "processMessages", "metadataVersions").contains(field)) {
-                var projected = new JsonObject();
-                projected.add(field, result.get(field));
-                var returned =
-                        StrictJson.object(
-                                session.canonicalDestinationMutation("patch", projected.toString()),
-                                65536);
-                var intended =
-                        StrictJson.object(
-                                session.canonicalDestinationMutation(
-                                        "patch",
-                                        "{\"" + field + "\":" + row.patch().get(field) + "}"),
-                                65536);
-                if (!normalizedReplyStandards(returned).equals(normalizedReplyStandards(intended)))
-                    throw error("invalid_resource");
-            } else if (!matchesField(field, row.patch().get(field), result.get(field)))
-                throw error("invalid_resource");
-        }
-        return complete;
-    }
-
-    private static boolean matchesField(String field, JsonElement intended, JsonElement returned) {
-        if ("callback".equals(field)) {
-            if (intended.isJsonNull()) return returned == null || returned.isJsonNull();
-            return intended instanceof JsonObject expected
-                    && returned instanceof JsonObject actual
-                    && Objects.equals(expected.get("url"), actual.get("url"));
-        }
-        if ("senderAccessRestricted".equals(field)
-                && intended instanceof JsonObject expected
-                && returned instanceof JsonObject actual)
-            return normalizedSenderAccess(expected).equals(normalizedSenderAccess(actual));
-        return Objects.equals(intended, returned);
-    }
-
-    private static JsonObject normalizedSenderAccess(JsonObject value) {
-        var copy = value.deepCopy();
-        for (String key : List.of("allowedSenders", "allowedSenderDestinations")) {
-            var entries = copy.get(key);
-            if (entries != null
-                    && (entries.isJsonNull()
-                            || entries instanceof JsonArray array && array.isEmpty()))
-                copy.remove(key);
-        }
-        return copy;
-    }
-
-    // Supported reply schemas are membership, not preference. Keep the dispatched request exact,
-    // but accept a server ordering change in this advertised list. Sorting preserves duplicates:
-    // missing, added or changed standards still fail verification and never cause an automatic
-    // retry.
-    private static JsonObject normalizedReplyStandards(JsonObject value) {
-        var copy = value.deepCopy();
-        if (!(copy.get("publicServices") instanceof JsonArray services)) return copy;
-        for (var service : services) {
-            if (!(service instanceof JsonObject object)
-                    || !(object.get("replyChannels") instanceof JsonObject channels)
-                    || !(channels.get("fitConnect") instanceof JsonObject fit)
-                    || !(fit.get("processStandards") instanceof JsonArray standards)) continue;
-            var sorted = new JsonArray();
-            standards.asList().stream()
-                    .sorted(Comparator.comparing(JsonElement::toString))
-                    .forEach(sorted::add);
-            fit.add("processStandards", sorted);
-        }
-        // Normalized reply lists also change a Service record's hash and thus SDK Set iteration.
-        var sortedServices = new JsonArray();
-        services.asList().stream()
-                .sorted(Comparator.comparing(JsonElement::toString))
-                .forEach(sortedServices::add);
-        copy.add("publicServices", sortedServices);
-        return copy;
     }
 
     private Preview finish(String id, String status, List<Change> rows, String code) {
