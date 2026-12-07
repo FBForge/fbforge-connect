@@ -7,16 +7,28 @@ use std::{
     path::PathBuf,
     time::Duration,
 };
-fn scan(port: u16, bytes: &[u8]) -> Result<String, Box<dyn std::error::Error>> {
-    let mut socket = TcpStream::connect(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))?;
+fn connect(port: u16) -> std::io::Result<TcpStream> {
+    let socket = TcpStream::connect_timeout(
+        &SocketAddrV4::new(Ipv4Addr::LOCALHOST, port).into(),
+        Duration::from_secs(5),
+    )?;
     socket.set_read_timeout(Some(Duration::from_secs(20)))?;
     socket.set_write_timeout(Some(Duration::from_secs(20)))?;
+    Ok(socket)
+}
+
+fn scan(port: u16, bytes: &[u8]) -> Result<String, Box<dyn std::error::Error>> {
+    let mut socket = connect(port)?;
     socket.write_all(b"zINSTREAM\0")?;
     for part in bytes.chunks(8192) {
         socket.write_all(&(part.len() as u32).to_be_bytes())?;
         socket.write_all(part)?;
     }
     socket.write_all(&0u32.to_be_bytes())?;
+    read_record(socket)
+}
+
+fn read_record(socket: TcpStream) -> Result<String, Box<dyn std::error::Error>> {
     let mut response = Vec::new();
     for byte in socket.bytes().take(4096) {
         let byte = byte?;
@@ -101,14 +113,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .ok_or("scanner_acceptance_not_ready")?;
         assert!(runtime.status().ready);
         let component = fbforge_connect_native_contracts::scanner_package::component()?;
-        let engine = runtime.current().join("engine");
-        let version = std::process::Command::new(engine.join("clamd.exe"))
-            .arg("--version")
-            .current_dir(&engine)
-            .output()?;
-        assert!(version.status.success());
-        assert!(String::from_utf8(version.stdout)?
-            .starts_with(&format!("ClamAV {}", component.version)));
+        // Verify the live daemon, not a second invocation using the default config.
+        let mut socket = connect(port)?;
+        socket.write_all(b"zVERSION\0")?;
+        let version = read_record(socket)?;
+        let expected = format!("ClamAV {}", component.version);
+        assert_eq!(version.split('/').next(), Some(expected.as_str()));
 
         assert_eq!(
             scan(port, b"Fiktive saubere Integrations-Testdatei.")?,
