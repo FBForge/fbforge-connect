@@ -2,6 +2,8 @@
 
 ## 0.4.0 (unveröffentlicht)
 
+- Sicherheitsupdate der Bouncy-Castle-Kryptografiebibliotheken beider SDK-Adapter auf 1.87.
+
 - FIT-Connect Java-SDK für API v2 auf 3.6.1 und für API v3 auf 4.0.1 aktualisiert. Die Diagnose zeigt die jeweils mitgelieferte SDK-Version an.
 
 - Sicherheitsupdate für den optionalen lokalen Scanner auf ClamAV 1.5.5. Das Setup ersetzt eine bereits installierte Scan-Engine und behält neuere, verifizierte Virensignaturen.
