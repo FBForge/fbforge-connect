@@ -215,8 +215,8 @@ impl SessionSnapshot {
 impl ProbeResult {
     pub fn validate(&self, version: ApiVersion) -> bool {
         let expected = match version {
-            ApiVersion::V2 => "3.5.2",
-            ApiVersion::V3 => "4.0.0",
+            ApiVersion::V2 => "3.6.1",
+            ApiVersion::V3 => "4.0.1",
         };
         self.api_version == version
             && crate::environments::valid_environment(&self.environment)
@@ -237,7 +237,7 @@ mod tests {
             diagnostics: None,
             result: Some(ProbeResult {
                 api_version: version,
-                sdk_version: "3.5.2".into(),
+                sdk_version: "3.6.1".into(),
                 environment: "TEST".into(),
                 entrypoint: "public.class".into(),
                 isolated: true,

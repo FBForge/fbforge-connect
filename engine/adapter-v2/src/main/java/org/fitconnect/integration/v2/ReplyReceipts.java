@@ -81,7 +81,7 @@ final class ReplyReceipts {
             var context =
                     body instanceof AcceptReply accept
                             ? ValidationContext.withAuthTagValidation(
-                                    null, request.caseId(), accept.getAuthenticationTags())
+                                    request.caseId(), accept.getAuthenticationTags())
                             : ValidationContext.withoutAuthTagValidation(request.caseId());
             if (!sdk.events.validateEventLogs(context, List.of(token)).isEmpty())
                 throw new SessionException("verification_failed");
