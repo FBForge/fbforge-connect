@@ -300,7 +300,8 @@ final class DestinationManagement {
                 failed = true;
                 continue;
             }
-            boolean[] dispatched = {false}, acknowledged = {false};
+            boolean[] dispatched = {false};
+            Set<String> responseMembers = new HashSet<>();
             ResourceExchange oneShot =
                     new ResourceExchange() {
                         public String get(String u, Map<String, String> h) {
@@ -335,29 +336,37 @@ final class DestinationManagement {
                                                 ? "resource_denied"
                                                 : "resource_unavailable",
                                         response.status());
-                            acknowledged[0] = true;
+                            // The SDK can serialize a default value for an absent wire field.
+                            // Keep only field names, never the acknowledgement body or values.
+                            var wire = StrictJson.object(response.body(), 64 * 1024);
+                            if (!new JsonPrimitive(row.id()).equals(wire.get("destinationId")))
+                                throw error("invalid_resource");
+                            for (String field : row.patch().keySet()) {
+                                var actual = wire.get(field);
+                                if (actual != null
+                                        && actual.isJsonNull()
+                                        && !row.patch().get(field).isJsonNull())
+                                    throw error("invalid_resource");
+                            }
+                            responseMembers.addAll(wire.keySet());
                             return response;
                         }
                     };
             try {
-                try {
-                    var result =
-                            StrictJson.object(
-                                    session.patchOwnDestination(
-                                            row.id(), row.patch().toString(), oneShot),
-                                    64 * 1024);
-                    if (!dispatched[0]) throw error("invalid_resource");
-                    verifyResult(session, row, result);
-                } catch (SessionException failure) {
-                    // A confirmed HTTP 200 can have an incomplete or incompatible SDK response.
-                    // Verify the exact owned destination once, without replaying the PATCH.
-                    if (!acknowledged[0] || !"invalid_resource".equals(failure.code()))
-                        throw failure;
+                var result =
+                        StrictJson.object(
+                                session.patchOwnDestination(
+                                        row.id(), row.patch().toString(), oneShot),
+                                64 * 1024);
+                if (!responseMembers.contains("destinationId")) throw error("invalid_resource");
+                // Only an omission permits a readback. A contradictory acknowledgement
+                // remains uncertain, even if a subsequent GET would happen to match.
+                if (!verifyResult(session, row, result, responseMembers)) {
                     try {
-                        verifyResult(session, row, read(session, row.id()));
+                        verifyResult(session, row, read(session, row.id()), null);
                     } catch (Exception readbackFailure) {
                         // A failed read cannot establish that the earlier write was rejected.
-                        throw failure;
+                        throw error("invalid_resource");
                     }
                 }
                 rows.set(i, outcome(row.view(), "updated", null));
@@ -392,9 +401,18 @@ final class DestinationManagement {
         return state;
     }
 
-    private static void verifyResult(AuthenticatedSession session, Pending row, JsonObject result) {
+    private static boolean verifyResult(
+            AuthenticatedSession session,
+            Pending row,
+            JsonObject result,
+            Set<String> responseMembers) {
         if (!row.id().equals(optional(result, "destinationId"))) throw error("invalid_resource");
+        boolean complete = true;
         for (String field : row.patch().keySet()) {
+            if (responseMembers != null && !responseMembers.contains(field)) {
+                complete = false;
+                continue;
+            }
             if (Set.of("publicServices", "processMessages", "metadataVersions").contains(field)) {
                 var projected = new JsonObject();
                 projected.add(field, result.get(field));
@@ -413,6 +431,7 @@ final class DestinationManagement {
             } else if (!matchesField(field, row.patch().get(field), result.get(field)))
                 throw error("invalid_resource");
         }
+        return complete;
     }
 
     private static boolean matchesField(String field, JsonElement intended, JsonElement returned) {

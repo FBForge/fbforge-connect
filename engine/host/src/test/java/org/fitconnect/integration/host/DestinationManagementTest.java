@@ -167,6 +167,41 @@ class DestinationManagementTest {
     }
 
     @Test
+    void responseWithAnOmissionAndAContradictionCannotBeConfirmedByReadback() throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse =
+                value -> {
+                    value.remove("publicForRouting");
+                    value.addProperty("name", "Unexpected name");
+                };
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview =
+                    manager.prepare(
+                            session,
+                            request("{\"publicForRouting\":true,\"name\":\"Expected name\"}", A));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("uncertain", result.status());
+            assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A), remote.calls);
+        }
+    }
+
+    @Test
+    void acknowledgementForAnotherDestinationCannotBeConfirmedByReadback() throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse = value -> value.addProperty("destinationId", B);
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("uncertain", result.status());
+            assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A), remote.calls);
+        }
+    }
+
+    @Test
     void unsuccessfulReadbackRemainsUncertainAndStopsFurtherWrites() throws Exception {
         var remote = new Remote();
         remote.normalizeResponse =
