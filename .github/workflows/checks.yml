@@ -4,7 +4,8 @@ on:
   pull_request:
     branches: [main, 'release/**']
   push:
-    branches: ['**']
+    # This isolated verification branch runs its dedicated Windows check instead.
+    branches: ['**', '!ci/connect-040-destination-journal']
   workflow_dispatch:
     inputs:
       full:

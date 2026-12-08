@@ -1,0 +1,28 @@
+name: Targeted Windows destination journal
+
+on:
+  push:
+    branches: ['ci/connect-040-destination-journal']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: destination-journal-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  protected-journal:
+    if: github.repository_id == '1421171092'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt
+      - run: cargo +1.99.0 fmt --manifest-path desktop/native-contracts/Cargo.toml --all -- --check
+      - name: Test the destination journal contract
+        run: cargo +1.99.0 test --manifest-path desktop/native-contracts/Cargo.toml --locked --lib profile_workspace_store
+      - name: Round-trip synthetic snapshots through Windows DPAPI
+        run: cargo +1.99.0 run --manifest-path desktop/native-contracts/Cargo.toml --locked --example destination-journal-probe
