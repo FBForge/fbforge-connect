@@ -2,6 +2,7 @@ package org.fitconnect.integration.host;
 
 import com.google.gson.*;
 import java.util.*;
+import java.util.function.Consumer;
 import org.fitconnect.integration.contract.AuthenticatedSession;
 import org.fitconnect.integration.contract.SessionException;
 
@@ -9,11 +10,15 @@ import org.fitconnect.integration.contract.SessionException;
 final class DestinationPatchVerification {
     private DestinationPatchVerification() {}
 
-    static Set<String> responseMembers(String id, JsonObject patch, String body) {
+    static Set<String> responseMembers(
+            String id, JsonObject patch, String body, Consumer<String> diagnostic) {
         // The SDK can serialize a default value for an absent wire field.
+        diagnostic.accept("response");
         var wire = StrictJson.object(body, 64 * 1024);
+        diagnostic.accept("destinationId");
         requireIdentity(id, wire);
         for (String field : patch.keySet()) {
+            diagnostic.accept(field);
             var actual = wire.get(field);
             if (actual != null
                     && actual.isJsonNull()
@@ -33,7 +38,9 @@ final class DestinationPatchVerification {
             String id,
             JsonObject patch,
             JsonObject result,
-            Set<String> responseMembers) {
+            Set<String> responseMembers,
+            Consumer<String> diagnostic) {
+        diagnostic.accept("destinationId");
         requireIdentity(id, result);
         boolean complete = true;
         for (String field : patch.keySet()) {
@@ -41,6 +48,7 @@ final class DestinationPatchVerification {
                 complete = false;
                 continue;
             }
+            diagnostic.accept(field);
             if (Set.of("publicServices", "processMessages", "metadataVersions").contains(field)) {
                 var projected = new JsonObject();
                 projected.add(field, result.get(field));
@@ -146,6 +154,30 @@ final class DestinationPatchVerification {
                 .forEach(sortedServices::add);
         copy.add("publicServices", sortedServices);
         return copy;
+    }
+
+    static Consumer<String> reporter(String[] target, String phase) {
+        return field -> target[0] = label(phase, field);
+    }
+
+    static String label(String phase, String field) {
+        return phase
+                + ":"
+                + (Set.of(
+                                        "response",
+                                        "destinationId",
+                                        "name",
+                                        "status",
+                                        "contactInformation",
+                                        "metadataVersions",
+                                        "publicServices",
+                                        "processMessages",
+                                        "callback",
+                                        "senderAccessRestricted",
+                                        "publicForRouting")
+                                .contains(field)
+                        ? field
+                        : "response");
     }
 
     private static SessionException error(String code) {

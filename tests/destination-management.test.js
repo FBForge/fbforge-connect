@@ -208,3 +208,18 @@ test('an uncertain write is surfaced once without retries', async () => {
   );
   assert.equal(calls, 1);
 });
+
+test('verification diagnostics accept only a fixed phase and field on uncertain writes', async () => {
+  const recover = (verification, status = 'uncertain', error = 'invalid_resource') =>
+    destinationUpdateState(
+      async () => envelope({ ...preview, status, changes: [{ ...row, status, error, verification }] }),
+      session,
+      attempt,
+    );
+
+  assert.equal((await recover('sdk_ack:callback')).changes[0].verification, 'sdk_ack:callback');
+  for (const verification of ['wire_ack:secret', 'readback:example.invalid', 'get:callback']) {
+    await assert.rejects(recover(verification), /engine_protocol_error/);
+  }
+  await assert.rejects(recover('wire_ack:name', 'failed'), /engine_protocol_error/);
+});

@@ -27,7 +27,8 @@ final class DestinationManagement {
             String status,
             String error,
             Integer httpStatus,
-            String problemType) {}
+            String problemType,
+            String verification) {}
 
     record Preview(String attemptId, String status, List<Change> changes) {}
 
@@ -170,6 +171,7 @@ final class DestinationManagement {
                             patch.isEmpty() ? "unchanged" : "prepared",
                             null,
                             null,
+                            null,
                             null);
             rows.add(new Pending(id, snapshot, patch, row));
         }
@@ -306,6 +308,7 @@ final class DestinationManagement {
                 continue;
             }
             boolean[] dispatched = {false};
+            String[] verification = {null};
             Set<String> responseMembers = new HashSet<>();
             ResourceExchange oneShot =
                     new ResourceExchange() {
@@ -343,7 +346,13 @@ final class DestinationManagement {
                                         response.status());
                             responseMembers.addAll(
                                     DestinationPatchVerification.responseMembers(
-                                            row.id(), row.patch(), response.body()));
+                                            row.id(),
+                                            row.patch(),
+                                            response.body(),
+                                            DestinationPatchVerification.reporter(
+                                                    verification, "wire_ack")));
+                            verification[0] =
+                                    DestinationPatchVerification.label("sdk_ack", "response");
                             return response;
                         }
                     };
@@ -358,11 +367,23 @@ final class DestinationManagement {
                 // verified once; callback removal always requires a fresh read.
                 boolean complete =
                         DestinationPatchVerification.matches(
-                                session, row.id(), row.patch(), result, responseMembers);
+                                session,
+                                row.id(),
+                                row.patch(),
+                                result,
+                                responseMembers,
+                                DestinationPatchVerification.reporter(verification, "sdk_ack"));
                 if (!complete || DestinationPatchVerification.removesCallback(row.patch())) {
                     try {
+                        verification[0] =
+                                DestinationPatchVerification.label("readback", "response");
                         DestinationPatchVerification.matches(
-                                session, row.id(), row.patch(), read(session, row.id()), null);
+                                session,
+                                row.id(),
+                                row.patch(),
+                                read(session, row.id()),
+                                null,
+                                DestinationPatchVerification.reporter(verification, "readback"));
                     } catch (Exception readbackFailure) {
                         // A failed read cannot establish that the earlier write was rejected.
                         throw error("invalid_resource");
@@ -388,7 +409,8 @@ final class DestinationManagement {
                                 unknown ? "uncertain" : "failed",
                                 known.code(),
                                 known.httpStatus(),
-                                known.problemType()));
+                                known.problemType(),
+                                unknown ? verification[0] : null));
             }
             state = new Preview(id, "running", List.copyOf(rows));
         }
@@ -416,11 +438,16 @@ final class DestinationManagement {
     }
 
     private static Change outcome(Change row, String status, String error) {
-        return outcome(row, status, error, null, null);
+        return outcome(row, status, error, null, null, null);
     }
 
     private static Change outcome(
-            Change row, String status, String error, Integer httpStatus, String problemType) {
+            Change row,
+            String status,
+            String error,
+            Integer httpStatus,
+            String problemType,
+            String verification) {
         return new Change(
                 row.destinationId(),
                 row.name(),
@@ -429,7 +456,8 @@ final class DestinationManagement {
                 status,
                 error,
                 httpStatus,
-                problemType);
+                problemType,
+                verification);
     }
 
     private static String optional(JsonObject o, String field) {

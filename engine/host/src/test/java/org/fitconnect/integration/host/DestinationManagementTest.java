@@ -257,6 +257,7 @@ class DestinationManagementTest {
                             request("{\"publicForRouting\":true,\"name\":\"Expected name\"}", A));
             var result = manager.execute(session, preview.attemptId());
             assertEquals("uncertain", result.status());
+            assertEquals("sdk_ack:name", result.changes().getFirst().verification());
             assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A), remote.calls);
         }
     }
@@ -271,6 +272,7 @@ class DestinationManagementTest {
             var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A));
             var result = manager.execute(session, preview.attemptId());
             assertEquals("uncertain", result.status());
+            assertEquals("wire_ack:destinationId", result.changes().getFirst().verification());
             assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A), remote.calls);
         }
     }
@@ -289,6 +291,7 @@ class DestinationManagementTest {
             var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A, B));
             var result = manager.execute(session, preview.attemptId());
             assertEquals("uncertain", result.status());
+            assertEquals("readback:publicForRouting", result.changes().getFirst().verification());
             assertEquals(1, remote.patches.size());
             assertEquals(
                     List.of("uncertain", "skipped"),
