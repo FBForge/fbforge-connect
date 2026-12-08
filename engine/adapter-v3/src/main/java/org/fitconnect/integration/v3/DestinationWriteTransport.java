@@ -8,6 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Only the host's confirmed one-shot destination gate may dispatch destination mutations. */
 final class DestinationWriteTransport implements HttpService {
     private final ResourceExchange authorized;
+    private final boolean removeCallback;
     private final JsonMapper json =
             JsonMapper.builder()
                     .disable(
@@ -16,14 +17,33 @@ final class DestinationWriteTransport implements HttpService {
                     .build();
 
     DestinationWriteTransport(ResourceExchange authorized) {
+        this(authorized, false);
+    }
+
+    DestinationWriteTransport(ResourceExchange authorized, boolean removeCallback) {
         this.authorized = authorized;
+        this.removeCallback = removeCallback;
+    }
+
+    static String withoutCallback(JsonMapper mapper, Object payload) {
+        // An omitted callback means no PATCH to that attribute. Encode the explicit
+        // replacement as an empty callback object, with no URL or secret.
+        tools.jackson.databind.node.ObjectNode body = mapper.valueToTree(payload);
+        body.putObject("callback");
+        return mapper.writeValueAsString(body);
     }
 
     public <P, R> HttpResponse<R> patch(
             String url, Map<String, String> headers, P payload, Class<R> type) {
         try {
             var response =
-                    authorized.request("PATCH", url, headers, json.writeValueAsString(payload));
+                    authorized.request(
+                            "PATCH",
+                            url,
+                            headers,
+                            removeCallback
+                                    ? withoutCallback(json, payload)
+                                    : json.writeValueAsString(payload));
             if (response.status() != 200)
                 throw new SessionException("resource_unavailable", response.status());
             return new HttpResponse<>(response.status(), json.readValue(response.body(), type));

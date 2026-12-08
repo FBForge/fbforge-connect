@@ -37,6 +37,7 @@ class DestinationManagementTest {
         final Map<String, JsonObject> documents = new HashMap<>();
         final List<String> calls = new ArrayList<>(), patches = new ArrayList<>();
         int denyAt = -1, uncertainAt = -1, deniedStatus = 403;
+        boolean ignoresCallbackRemoval;
         java.util.function.Consumer<JsonObject> normalizeResponse = value -> {};
 
         Remote() {
@@ -101,7 +102,17 @@ class DestinationManagementTest {
                                     "publicForRouting")
                             .containsAll(patch.keySet()));
             patch.entrySet()
-                    .forEach(entry -> documents.get(id).add(entry.getKey(), entry.getValue()));
+                    .forEach(
+                            entry -> {
+                                if ("callback".equals(entry.getKey())
+                                        && entry.getValue() instanceof JsonObject object
+                                        && object.isEmpty()
+                                        && !ignoresCallbackRemoval)
+                                    documents.get(id).remove("callback");
+                                else if (!ignoresCallbackRemoval
+                                        || !"callback".equals(entry.getKey()))
+                                    documents.get(id).add(entry.getKey(), entry.getValue());
+                            });
             if (patches.size() == uncertainAt) throw new SessionException("resource_unavailable");
             var response = documents.get(id).deepCopy();
             if (response.get("callback") instanceof JsonObject callback) callback.remove("secret");
@@ -148,6 +159,34 @@ class DestinationManagementTest {
                                                     + B
                                                     + "\"]}}",
                                             A)));
+        }
+    }
+
+    @Test
+    void explicitCallbackRemovalSurvivesTheSdkAndIsVerifiedWithoutRepeatingPatch()
+            throws Exception {
+        for (boolean ignoresCallbackRemoval : List.of(false, true)) {
+            var remote = new Remote();
+            remote.ignoresCallbackRemoval = ignoresCallbackRemoval;
+            var manager = new DestinationManagement(ApiVersion.V3, remote);
+            try (var registry = registry();
+                    var session = session(registry, ApiVersion.V3, remote)) {
+                var preview = manager.prepare(session, request("{\"callback\":null}", A));
+                assertTrue(
+                        JsonParser.parseString(preview.changes().getFirst().afterJson())
+                                .getAsJsonObject()
+                                .get("callback")
+                                .isJsonNull());
+                var result = manager.execute(session, preview.attemptId());
+                assertEquals(ignoresCallbackRemoval ? "uncertain" : "completed", result.status());
+                assertEquals(List.of("{\"callback\":{}}"), remote.patches);
+                assertEquals(ignoresCallbackRemoval, remote.documents.get(A).has("callback"));
+                assertEquals(
+                        ignoresCallbackRemoval
+                                ? List.of("GET " + A, "GET " + A, "PATCH " + A)
+                                : List.of("GET " + A, "GET " + A, "PATCH " + A, "GET " + A),
+                        remote.calls);
+            }
         }
     }
 

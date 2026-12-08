@@ -15,8 +15,10 @@ final class DestinationPatchVerification {
         requireIdentity(id, wire);
         for (String field : patch.keySet()) {
             var actual = wire.get(field);
-            if (actual != null && actual.isJsonNull() && !patch.get(field).isJsonNull())
-                throw error("invalid_resource");
+            if (actual != null
+                    && actual.isJsonNull()
+                    && !patch.get(field).isJsonNull()
+                    && !clearsCallback(field, patch.get(field))) throw error("invalid_resource");
         }
         return Set.copyOf(wire.keySet());
     }
@@ -61,7 +63,13 @@ final class DestinationPatchVerification {
 
     private static boolean matchesField(String field, JsonElement intended, JsonElement returned) {
         if ("callback".equals(field)) {
-            if (intended.isJsonNull()) return returned == null || returned.isJsonNull();
+            if (clearsCallback(field, intended)) {
+                if (returned == null || returned.isJsonNull()) return true;
+                return returned instanceof JsonObject actual
+                        && actual.keySet().stream().allMatch(Set.of("url", "secret")::contains)
+                        && actual.entrySet().stream()
+                                .allMatch(entry -> entry.getValue().isJsonNull());
+            }
             return intended instanceof JsonObject expected
                     && returned instanceof JsonObject actual
                     && Objects.equals(expected.get("url"), actual.get("url"));
@@ -71,6 +79,16 @@ final class DestinationPatchVerification {
                 && returned instanceof JsonObject actual)
             return normalizedSenderAccess(expected).equals(normalizedSenderAccess(actual));
         return Objects.equals(intended, returned);
+    }
+
+    static boolean removesCallback(JsonObject patch) {
+        return clearsCallback("callback", patch.get("callback"));
+    }
+
+    private static boolean clearsCallback(String field, JsonElement value) {
+        return "callback".equals(field)
+                && value != null
+                && (value.isJsonNull() || value instanceof JsonObject object && object.isEmpty());
     }
 
     private static JsonObject normalizedSenderAccess(JsonObject value) {

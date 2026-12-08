@@ -89,8 +89,9 @@ final class DestinationManagement {
                 result.add(field, current.get(field).deepCopy());
         if (current.has("callback") && current.get("callback").isJsonObject()) {
             var callback = new JsonObject();
-            if (current.getAsJsonObject("callback").has("url")) {
-                callback.add("url", current.getAsJsonObject("callback").get("url").deepCopy());
+            var url = current.getAsJsonObject("callback").get("url");
+            if (url != null && !url.isJsonNull()) {
+                callback.add("url", url.deepCopy());
                 result.add("callback", callback);
             }
         }
@@ -156,12 +157,16 @@ final class DestinationManagement {
                                             snapshot.has(key)
                                                     ? snapshot.get(key)
                                                     : JsonNull.INSTANCE));
+            var after = DestinationExtras.readable(patch);
+            if (changes.has("callback")
+                    && changes.get("callback").isJsonNull()
+                    && after.has("callback")) after.add("callback", JsonNull.INSTANCE);
             var row =
                     new Change(
                             id,
                             optional(snapshot, "name"),
                             before.toString(),
-                            DestinationExtras.readable(patch).toString(),
+                            after.toString(),
                             patch.isEmpty() ? "unchanged" : "prepared",
                             null,
                             null,
@@ -349,10 +354,12 @@ final class DestinationManagement {
                                         row.id(), row.patch().toString(), oneShot),
                                 64 * 1024);
                 if (!responseMembers.contains("destinationId")) throw error("invalid_resource");
-                // Only an omission permits a readback. A contradictory acknowledgement
-                // remains uncertain, even if a subsequent GET would happen to match.
-                if (!DestinationPatchVerification.matches(
-                        session, row.id(), row.patch(), result, responseMembers)) {
+                // Never read back a contradictory acknowledgement. An omission can be
+                // verified once; callback removal always requires a fresh read.
+                boolean complete =
+                        DestinationPatchVerification.matches(
+                                session, row.id(), row.patch(), result, responseMembers);
+                if (!complete || DestinationPatchVerification.removesCallback(row.patch())) {
                     try {
                         DestinationPatchVerification.matches(
                                 session, row.id(), row.patch(), read(session, row.id()), null);
