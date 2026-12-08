@@ -191,6 +191,41 @@ class DestinationManagementTest {
     }
 
     @Test
+    void combinedRemovalAcceptsOmittedEmptyCcButNotChangedContactFields() throws Exception {
+        for (boolean changesPhone : List.of(false, true)) {
+            var remote = new Remote();
+            var manager = new DestinationManagement(ApiVersion.V3, remote);
+            remote.normalizeResponse =
+                    value -> {
+                        for (var document : List.of(value, remote.documents.get(A))) {
+                            var contact = document.getAsJsonObject("contactInformation");
+                            contact.remove("cc");
+                            if (changesPhone) contact.addProperty("phone", "456");
+                        }
+                    };
+            try (var registry = registry();
+                    var session = session(registry, ApiVersion.V3, remote)) {
+                var preview =
+                        manager.prepare(
+                                session,
+                                request(
+                                        "{\"callback\":null,\"contactInformation\":{\"cc\":[]},"
+                                                + "\"publicForRouting\":false}",
+                                        A));
+                var result = manager.execute(session, preview.attemptId());
+                assertEquals(changesPhone ? "uncertain" : "completed", result.status());
+                assertEquals(1, remote.patches.size());
+                assertFalse(remote.documents.get(A).has("callback"));
+                assertEquals(
+                        changesPhone
+                                ? List.of("GET " + A, "GET " + A, "PATCH " + A)
+                                : List.of("GET " + A, "GET " + A, "PATCH " + A, "GET " + A),
+                        remote.calls);
+            }
+        }
+    }
+
+    @Test
     void incompleteSuccessfulPatchResponseUsesOneReadbackWithoutRepeatingTheWrite()
             throws Exception {
         var remote = new Remote();

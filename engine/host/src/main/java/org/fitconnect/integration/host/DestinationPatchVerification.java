@@ -78,6 +78,24 @@ final class DestinationPatchVerification {
                 && intended instanceof JsonObject expected
                 && returned instanceof JsonObject actual)
             return normalizedSenderAccess(expected).equals(normalizedSenderAccess(actual));
+        if ("contactInformation".equals(field)
+                && intended instanceof JsonObject expected
+                && returned instanceof JsonObject actual
+                && expected.get("cc") instanceof JsonArray intendedCc
+                && intendedCc.isEmpty()) {
+            var actualCc = actual.get("cc");
+            if (actualCc == null
+                    || actualCc.isJsonNull()
+                    || actualCc instanceof JsonArray entries && entries.isEmpty()) {
+                // A cleared optional CC list may be omitted on readback. The remaining
+                // contact information must still match, as must any non-empty list.
+                var expectedContact = expected.deepCopy();
+                var actualContact = actual.deepCopy();
+                expectedContact.remove("cc");
+                actualContact.remove("cc");
+                return expectedContact.equals(actualContact);
+            }
+        }
         return Objects.equals(intended, returned);
     }
 
