@@ -35,7 +35,10 @@ npm run stage:engine
 npm run test:engine
 ```
 
-`stage:engine` kopiert beide SDK-Adapter und erzeugt mit `jlink` eine lokale Java-Laufzeit unter `desktop/resources/engine/`. Diese generierten Dateien werden nicht eingecheckt. Nach Änderungen am Java-Code die letzten drei Befehle erneut ausführen.
+`stage:engine` kopiert beide SDK-Adapter und erzeugt mit `jlink` eine lokale Java-Laufzeit unter `desktop/resources/engine/`. Dabei wird auch `ca-roots.pem` aus dem Zertifikatsspeicher der erzeugten Laufzeit
+exportiert. FreshClam verwendet diese normalen Vertrauensanker zusammen mit
+ausdrücklich freigegebenen zusätzlichen CAs. Diese generierten Dateien werden
+nicht eingecheckt. Nach Änderungen am Java-Code die letzten drei Befehle erneut ausführen.
 
 ### Anwendung entwickeln
 
@@ -227,7 +230,7 @@ Bei Fehlern nicht mit späteren Buildschritten fortfahren. Keine Zugangsdaten od
 
 ## Lokaler Scanner und echte Scan-Abnahme
 
-`stage:scanner` prüft ClamAV 1.5.4 anhand des festgelegten Talos-Schlüssels und der
+`stage:scanner` prüft ClamAV 1.5.5 anhand des festgelegten Talos-Schlüssels und der
 Hashes in `desktop/scanner-component.json`. GnuPG aus einer anderen Installation
 kann mit `npm run stage:scanner -- --gpg C:/Pfad/gpg.exe` angegeben werden.
 Der öffentliche Schlüsselimport und die Signaturprüfung benötigen keinen

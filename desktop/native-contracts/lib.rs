@@ -1,4 +1,19 @@
 //! Protocol and storage tests runnable without WebView/GTK build dependencies.
+#[path = "../src/answer_schema_model.rs"]
+pub mod answer_schema_model;
+#[path = "../src/command_error.rs"]
+pub mod command_error;
+#[path = "../src/destination_backup_model.rs"]
+pub mod destination_backup_model;
+#[path = "../src/destination_backup_store.rs"]
+pub mod destination_backup_store;
+#[cfg(test)]
+#[path = "../src/destination_backup_tests.rs"]
+mod destination_backup_tests;
+#[path = "../src/destination_backup_transfer.rs"]
+pub mod destination_backup_transfer;
+#[path = "../src/portable_archive.rs"]
+pub mod portable_archive;
 #[path = "../src/protocol.rs"]
 pub mod protocol;
 #[path = "../src/vault.rs"]
@@ -80,3 +95,8 @@ pub(crate) mod update_install;
 
 #[path = "../src/scanner_download.rs"]
 pub mod scanner_download;
+
+#[path = "../src/network_trust.rs"]
+mod network_trust;
+#[path = "../src/network_trust_bundle.rs"]
+mod network_trust_bundle;

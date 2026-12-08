@@ -1,5 +1,50 @@
 # Versionshinweise
 
+## 0.4.0 (unveröffentlicht)
+
+- Sicherheitsupdate der Bouncy-Castle-Kryptografiebibliotheken beider SDK-Adapter auf 1.87.
+
+- FIT-Connect Java-SDK für API v2 auf 3.6.1 und für API v3 auf 4.0.1 aktualisiert. Die Diagnose zeigt die jeweils mitgelieferte SDK-Version an.
+
+- Sicherheitsupdate für den optionalen lokalen Scanner auf ClamAV 1.5.5. Das Setup ersetzt eine bereits installierte Scan-Engine und behält neuere, verifizierte Virensignaturen.
+
+- Profile der anderen API ausdrücklich für Tests übernehmen, die Nachrichtenauswahl unter der Antwortoption anzeigen und aktive Tests mit gespeichertem Fortschritt schließen.
+- Destinations in Gruppen auswählen und direkt aus der Übersicht sichern. Sicherungsdateien anhand von Name, ID und Aufnahmezeit erkennen. Verwaltungsrechte erst anhand tatsächlicher Berechtigungsnachweise beurteilen. Routing, Absenderfreigaben, Kontaktkopien und Callback in der Bearbeitung anbieten. Die dokumentierten Antwortkanäle je Leistung konfigurieren, ohne andere Kanäle beim Ändern der FIT-Connect-Schemata zu verlieren.
+- Generierte Antwortschemas und Entwürfe im geschützten Profil aufbewahren und über ihre URI automatisch lokal verwenden. Import und Export bleiben möglich. Vorhandene Definitionen nur nach Bestätigung ersetzen.
+- Empfangene Formulare und Vorgangskopien mit zeilenweise angeordneten Beschriftungen und Werten lesen, Gruppen gemeinsam öffnen oder schließen und eindeutig zugeordnete Anlagen am Namen erkennen. Originalwerte und Quelltext bleiben unverändert verfügbar.
+
+- Öffentliche Schemaquellen auch bei Sammeldownload und Sammelannahme abfragen. Schemaabweichungen nach ausdrücklicher Freigabe gemeinsam annehmen und als `schema-violation` mit `instance: data` in der Empfangsbestätigung melden. Einzelannahmen verwenden dieselben Problemangaben und einen Bestätigungsdialog innerhalb der App.
+- Nachrichten als unveränderte Originaldateien ohne zusätzliche `export.json` speichern. Bereits ausgewählte Exportordner wiederverwenden und vorhandene Einreichungen weiterhin vor Überschreiben schützen.
+- Netzwerk- und Proxy-Eingaben erst nach dem Laden der gespeicherten Einstellungen freigeben, damit verspätete Antworten keine neuen Eingaben überschreiben.
+
+- Öffentliche Zustellpunkt-Konfiguration und öffentliche Schlüssel im Profil sichern und als JSON ohne Passwort exportieren oder importieren. Neue Destinations daraus vorbereiten oder bestehende eigene Destinations nach Vorschau bearbeiten. Private Schlüssel bleiben ausschließlich im Profil.
+- Zustellpunkt-Sicherungen beim Bereichswechsel zuverlässig ausblenden. Kompakte, gleich hohe Verbindungs- und Auswahlfelder in der oberen Leiste.
+
+- Konkrete SDK-Fehler beim Abrufen und Prüfen von Einreichungen, Antworten und Event Logs anzeigen. „Technische Fehlerangaben“ enthält Prüfphase, Fehlertyp und kopierbare SDK-Meldungen, etwa bei einem nicht angebotenen Antwortkanal. Der lokale technische Verlauf erhält dieselben Meldungen. Der standardmäßige Diagnoseexport lässt sie aus. Fehlgeschlagene Prüfungen geben weiterhin keine Inhalte oder Annahme frei.
+
+- Geführte Integrationstests für externe Onlinedienste und Fachverfahren oder beide Seiten in Connect. Vorlagen für Annahme, Ablehnung, Antworten und Nachforderung/Nachreichung.
+- Verfügbare Vorgangskopien als neuen Test mit Fachdaten und Anlagen übernehmen. Fehlende Leistungs- und Schemaangaben ergänzen oder aus dem Empfängerangebot laden.
+- Variable Testdaten, mehrere Datensätze und Werteübernahme aus beobachteten Einreichungen. Erzeugte Werte bleiben beim Fortsetzen des Durchlaufs erhalten.
+- Einzelne Felder, Datumswerte, Referenzen und erwartete Problemtypen prüfen. Optionaler XML-Strukturvergleich erhält Text, Leerzeichen, Elementreihenfolge und Attributnamensräume.
+- Begrenzter, abbrechbarer Wartemodus für Eingänge, Antworten und Empfangsbestätigungen. Keine automatischen Schreibaktionen.
+- Prüfversuche und Ergebnisse geschützt aufbewahren. Vollständig nachgewiesene Durchläufe als Referenz schützen und spätere Ergebnisse vergleichen. Geänderte Testdefinitionen und API-Versionen bleiben erkennbar.
+- Testserien aus ausgewählten Datensätzen und API v2/v3 zusammenstellen, geschützt speichern und einzeln fortsetzen. Nicht ausgeführte, blockierte, manuelle und automatisch nachgewiesene Ergebnisse bleiben unterscheidbar. Schritte mit Prozessnachrichten oder Nachreichungen im selben Case sind unter v2 ausdrücklich nicht anwendbar.
+- Vollständige JSON/XML-Vergleiche zeigen konkrete Feld-, Struktur- und Reihenfolgeabweichungen. Anlagenabweichungen nennen die betroffene Datei. Begrenzte Details und Nachrichtenkennungen bleiben im Durchlauf erhalten. Ticketzusammenfassung kopieren und Ergebnisse standardmäßig ohne verglichene Feldwerte exportieren.
+- Mehrere fachliche Antworten pro Einreichung definieren, ordnen und getrennt nachweisen. Eigene Reply-IDs verhindern die Wiederverwendung früherer Antworten. Die Dialogvorlage umfasst Bearbeitungsstand, Nachforderung, Nachreichung und Abschluss. Antworten bleiben nach Annahme möglich und verwenden das tatsächlich vereinbarte Antwortschema.
+- Vorhandene Testpakete und Abläufe aus 0.3.0 mit stabiler Kennung übernehmen. Originale bleiben bis zur ausdrücklichen Löschung erhalten. Kopien entstehen nur über „Kopie erstellen“. Dieselbe Sammlung ist auch im Versand erreichbar.
+- Ein gemeinsamer Bereich „Tests“ ersetzt die getrennten Einstiege für Testpakete und Abläufe. Vorlagen, gespeicherte Tests und Ergebnisse sind direkt erreichbar. Testserien öffnen eine eigene Arbeitsansicht. Frühere Durchläufe lassen sich mit ihrem bisherigen Prüfstand fortsetzen.
+- Kompaktere Werkzeugauswahl, klare Vorbereitung/Durchführung/Ergebnisse und Rückweg zum aktuellen Test aus anderen Arbeitsbereichen.
+- Fragmentierte Anlagen unter API v2 in eine getrennte temporäre Zieldatei zusammenfügen. Originalname, Inhalt und Prüfbezüge bleiben erhalten.
+- Schlüssel im Inventar wieder zuverlässig entfernen. Gültige Testanlagen ohne Parserüberlauf prüfen, Durchlaufgrößen vor dem Start melden und XML-Ansichten/Beispieldaten vor übermäßiger Expansion begrenzen.
+
+- Einzelne Testfälle umbenennen, duplizieren oder entfernen. Die erste Antwort ergänzen und erwartete Anlagen hinzufügen, gezielt ersetzen oder entfernen. JSON ohne Änderung großer Zahlen formatieren.
+- Unfertige Testvorbereitungen je Umgebung automatisch geschützt sichern und nach einem Neustart ausdrücklich wiederherstellen. Die Abwahl beschränkt Änderungen auf die Sitzung. Unlesbare Sicherungen werden nicht überschrieben.
+- Vollständige Inhaltsvergleiche mit Feldbedingungen erlauben gezielte dynamische Werte und prüfen alle übrigen Felder, Strukturen und Anlagen weiterhin vollständig. Ergebnisse und Exporte benennen den tatsächlichen Prüfumfang.
+- Das aktive Profil im Kopf anzeigen, Tests direkt von Start ohne Verbindung vorbereiten und passende Nachweise über „Prüfen und weiter“ prüfen. Mehrdeutige Treffer benötigen eine ausdrückliche Auswahl.
+- Zusätzliche öffentliche CA-Zertifikate für Firmenproxies appbezogen freigeben. Die Freigabe gilt für Java, beide SDKs, Schemaquellen, native HTTPS-Downloads und FreshClam. Normale Vertrauensanker, Hostnamenprüfung und die Signaturprüfung von Virendatenbanken bleiben erhalten. Konkrete Netzfehler ersetzen allgemeine Anmeldefehler. Beim Wechsel zu System- oder Direktverbindung werden keine gespeicherten manuellen Proxy-Zugangsdaten an die Java-Verbindungen weitergegeben.
+
+Abnahme und Veröffentlichung sind noch offen. Ein bestandener lokaler Test ersetzt keine Windows- oder FIT-Connect-TEST-Abnahme des Releasekandidaten.
+
 ## 0.3.0
 
 ### Integrationen und Testabläufe

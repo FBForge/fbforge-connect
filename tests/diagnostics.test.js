@@ -8,7 +8,7 @@ test('both API versions invoke the native command without changing the requested
     calls.push([command, args]);
     return {
       apiVersion: args.apiVersion,
-      sdkVersion: args.apiVersion === 'v2' ? '3.5.2' : '4.0.0',
+      sdkVersion: args.apiVersion === 'v2' ? '3.6.1' : '4.0.1',
       environment: 'TEST',
       isolated: true,
       entrypoint: 'public.sdk.Client',
@@ -35,7 +35,7 @@ test('unsupported versions do not reach the native boundary', async () => {
 test('a mismatched API, PROD response or missing isolation cannot report success', async () => {
   const base = {
     apiVersion: 'v2',
-    sdkVersion: '3.5.2',
+    sdkVersion: '3.6.1',
     environment: 'TEST',
     isolated: true,
     entrypoint: 'public.sdk.Client',

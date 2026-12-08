@@ -2,11 +2,7 @@
 use crate::{protocol::valid_session_id, vault::protection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{
-    fs,
-    io::{Read, Write},
-    path::PathBuf,
-};
+use std::{fs, io::Read, path::PathBuf};
 
 const MAX_PACK: usize = 8 * 1024 * 1024 - 4096;
 const MAX_ENTRIES: usize = 32;
@@ -14,6 +10,45 @@ const MAX_STORE: u64 = 64 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
+    PreparationRead {
+        environment: String,
+    },
+    PreparationSave {
+        document: scenarios::recovery::Preparation,
+    },
+    PreparationDelete {
+        environment: String,
+    },
+    ScenarioSeriesList {},
+    ScenarioSeriesRead {
+        id: String,
+    },
+    ScenarioSeriesSave {
+        document: scenarios::series::ScenarioSeries,
+    },
+    ScenarioSeriesDelete {
+        id: String,
+    },
+    ScenarioList {},
+    ScenarioRead {
+        id: String,
+    },
+    ScenarioSave {
+        document: scenarios::Scenario,
+    },
+    ScenarioDelete {
+        id: String,
+    },
+    ScenarioRunList {},
+    ScenarioRunRead {
+        id: String,
+    },
+    ScenarioRunSave {
+        document: scenarios::ScenarioRun,
+    },
+    ScenarioRunDelete {
+        id: String,
+    },
     List {},
     Read {
         id: String,
@@ -233,6 +268,12 @@ impl TestLibrary {
         Ok(pack)
     }
     fn save_document(&self, id: &str, document: &Value) -> Result<(), &'static str> {
+        if self.files()?.iter().any(|(saved, _)| saved == id) {
+            return Err("test_library_conflict");
+        }
+        self.upsert_document(id, document)
+    }
+    fn upsert_document(&self, id: &str, document: &Value) -> Result<(), &'static str> {
         let destination = self.path(id)?;
         let mut plain = serde_json::to_vec(document).map_err(|_| "test_pack_invalid")?;
         if plain.len() > MAX_PACK {
@@ -243,35 +284,39 @@ impl TestLibrary {
         plain.fill(0);
         let encrypted = encrypted?;
         let files = self.files()?;
-        if files.iter().any(|(saved, _)| saved == id) {
-            return Err("test_library_conflict");
-        }
-        if files.len() >= MAX_ENTRIES
-            || files.iter().map(|(_, size)| size).sum::<u64>() + encrypted.len() as u64 > MAX_STORE
+        if files.len() >= MAX_ENTRIES && !files.iter().any(|(saved, _)| saved == id)
+            || files
+                .iter()
+                .filter(|(saved, _)| saved != id)
+                .map(|(_, size)| size)
+                .sum::<u64>()
+                + encrypted.len() as u64
+                > MAX_STORE
         {
             return Err("vault_limit");
         }
         fs::create_dir_all(&self.0).map_err(|_| "vault_unavailable")?;
-        let temp = destination.with_extension("pending");
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp)
-            .map_err(|_| "vault_unavailable")?;
-        let result = (|| {
-            file.write_all(&encrypted)
-                .and_then(|_| file.sync_all())
-                .map_err(|_| "vault_unavailable")?;
-            drop(file);
-            protection::replace(&temp, &destination)
-        })();
-        if result.is_err() {
-            let _ = fs::remove_file(&temp);
-        }
-        result
+        crate::vault::write_protected(&destination, &encrypted)
     }
     pub fn execute(&self, request: LibraryRequest) -> Result<Value, &'static str> {
         match request {
+            LibraryRequest::PreparationRead { .. }
+            | LibraryRequest::PreparationSave { .. }
+            | LibraryRequest::PreparationDelete { .. } => {
+                scenarios::recovery::execute(self, request)
+            }
+            LibraryRequest::ScenarioSeriesList {}
+            | LibraryRequest::ScenarioSeriesRead { .. }
+            | LibraryRequest::ScenarioSeriesSave { .. }
+            | LibraryRequest::ScenarioSeriesDelete { .. }
+            | LibraryRequest::ScenarioList {}
+            | LibraryRequest::ScenarioRead { .. }
+            | LibraryRequest::ScenarioSave { .. }
+            | LibraryRequest::ScenarioDelete { .. }
+            | LibraryRequest::ScenarioRunList {}
+            | LibraryRequest::ScenarioRunRead { .. }
+            | LibraryRequest::ScenarioRunSave { .. }
+            | LibraryRequest::ScenarioRunDelete { .. } => scenarios::execute(self, request),
             LibraryRequest::RunList {}
             | LibraryRequest::RunRead { .. }
             | LibraryRequest::RunSave { .. }
@@ -314,3 +359,6 @@ mod flows;
 
 #[path = "test_run_library.rs"]
 mod runs;
+
+#[path = "scenario_library.rs"]
+mod scenarios;

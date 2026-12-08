@@ -11,6 +11,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "close_application",
             "network_settings",
+            "inspect_network_certificate",
             "lookup_service_names",
             "save_network_settings",
             "application_update_status",
@@ -25,6 +26,8 @@ fn main() {
             "finish_message_export",
             "test_library",
             "profile_workspace",
+            "profile_answer_schemas",
+            "destination_backups",
             "local_scanner_status",
             "install_local_scanner",
             "update_local_scanner_database",
