@@ -1,8 +1,8 @@
 # Weitere Planung
 
-## 0.4.0 in Vorbereitung
+## 0.4.0
 
-Der Release-Branch erweitert die vorhandenen Testfunktionen um geführte Abläufe,
+Version 0.4.0 erweitert die vorhandenen Testfunktionen um geführte Abläufe,
 Tests aus Vorgängen, variable Daten und Datensätze, gezielte Erwartungen,
 einen begrenzten Wartemodus sowie den Vergleich gespeicherter Durchläufe.
 Testserien kombinieren Datensätze und API-Versionen. Unterschiede bleiben im

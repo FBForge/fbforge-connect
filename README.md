@@ -5,8 +5,9 @@
 <img src="frontend/src/assets/test-client.png" alt="" width="80" height="80">
 
 Open-Source-Desktop-Client für FIT-Connect. Kein offizielles Produkt der FITKO.
-Die aktuelle Veröffentlichung ist **[0.3.0](https://github.com/FBForge/fbforge-connect/releases/tag/v0.3.0)**.
-Dieser Branch bereitet **0.4.0, noch nicht veröffentlicht** vor.
+Die [aktuelle stabile Version](https://github.com/FBForge/fbforge-connect/releases/latest) enthält die signierten Windows-Installer.
+
+## Neuerungen in 0.4.0
 
 Neu sind geführte Integrationstests mit externen Gegenstellen, Tests aus Vorgängen,
 variable Testdaten, Testserien für API v2/v3 und mehrere fachliche Antworten im selben

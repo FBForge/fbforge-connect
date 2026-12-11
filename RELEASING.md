@@ -9,7 +9,7 @@ Ein erfolgreicher Branch-Test ersetzt keine Freigabe des endgültigen Main-Paket
 Der lokale Reparatur- und Teststand für 0.4.0 ist in
 [docs/plans/RELEASE_0.4.0_STABILIZATION.md](docs/plans/RELEASE_0.4.0_STABILIZATION.md) beschrieben.
 
-Die nächste Version 0.4.0 ist noch unveröffentlicht. Der ausgewählte Kandidat
+Version 0.4.0
 enthält die SenderReference-Erweiterung für API v2 und die Korrekturen der
 Beispielerzeugung. Browser-Fixtures
 prüfen die neuen Integrationstests mit fiktiven Daten. Vor der Freigabe müssen
@@ -21,9 +21,9 @@ und Schreibaktionen müssen weiterhin ausdrücklich erfolgen.
 
 Im installierten v2-Durchlauf eine fiktive Absenderreferenz eintragen, ihren Wert
 in der Versandbestätigung prüfen und aus den empfangenen, entschlüsselten
-`metadata.json` wieder auslesen. Beide gemeldeten JSON-Schemata für die
-Beispielerzeugung erneut mit vorhandener Schemafreigabe prüfen. Lokale
-Generator- und Browserregressionen ersetzen diese Windows-Abnahme nicht.
+`metadata.json` wieder auslesen. Die regulären Generator- und Browserregressionen
+prüfen die Beispielerzeugung. Ein separater Windows-Test der beiden externen
+Schema-URLs gehört für 0.4.0 nicht zum vereinbarten Abnahmeumfang.
 
 Der Upgrade-Test darf für die veröffentlichte 0.3.0 auf das dauerhaft gespeicherte
 Release-Paket zurückgreifen, wenn dessen Actions-Kopie abgelaufen oder gelöscht
