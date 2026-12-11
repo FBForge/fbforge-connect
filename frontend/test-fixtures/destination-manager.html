@@ -156,12 +156,13 @@
               throw 'destination_update_locked';
             fixture.writes++;
             if (fixture.updateFailure) {
+              const uncertain = Boolean(fixture.updateFailure.verification);
               fixture.state = {
                 ...fixture.state,
-                status: 'partial',
+                status: uncertain ? 'uncertain' : 'partial',
                 changes: fixture.state.changes.map((row) => ({
                   ...row,
-                  status: 'failed',
+                  status: uncertain ? 'uncertain' : 'failed',
                   ...fixture.updateFailure,
                 })),
               };

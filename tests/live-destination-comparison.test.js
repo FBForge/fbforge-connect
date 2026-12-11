@@ -56,3 +56,45 @@ test('backup readback rejects changed channel options, services and process mess
     assert.equal(sameDestinationOffers(fixture(), after), false);
   }
 });
+
+test('backup readback allows order changes in SDK region, submission schema and process-message sets', () => {
+  const before = fixture();
+  const a = { schemaUri: 'urn:test:json', mimeType: 'application/json' };
+  const b = { schemaUri: 'urn:test:xml', mimeType: 'application/xml' };
+  Object.assign(before.publicServices[0], { regions: ['DE', 'DE11'], submissionSchemas: [a, b] });
+  before.processMessages = [
+    { processModelId: 'urn:test:model', messageId: 'one', regions: ['DE', 'DE11'], schemas: [a, b] },
+    { processModelId: 'urn:test:model', messageId: 'two', regions: ['DE'], schemas: [a] },
+  ];
+  const after = structuredClone(before);
+  after.publicServices[0].regions.reverse();
+  after.publicServices[0].submissionSchemas.reverse();
+  after.processMessages[0].regions.reverse();
+  after.processMessages[0].schemas.reverse();
+  after.processMessages.reverse();
+  const unchanged = structuredClone(after);
+  assert.equal(sameDestinationOffers(before, after), true);
+  assert.deepEqual(after, unchanged);
+  for (const change of [
+    (item) => item.publicServices[0].regions.push('DE'),
+    (item) => item.publicServices[0].submissionSchemas.pop(),
+    (item) => {
+      item.processMessages[0].schemas[0].mimeType = 'text/plain';
+    },
+    (item) => {
+      item.processMessages[0].messageId = 'changed';
+    },
+  ]) {
+    const changed = structuredClone(after);
+    change(changed);
+    assert.equal(sameDestinationOffers(before, changed), false);
+  }
+});
+
+test('backup readback does not ignore order in unmodeled arrays', () => {
+  const before = fixture(),
+    after = fixture();
+  before.publicServices[0].other = ['a', 'b'];
+  after.publicServices[0].other = ['b', 'a'];
+  assert.equal(sameDestinationOffers(before, after), false);
+});

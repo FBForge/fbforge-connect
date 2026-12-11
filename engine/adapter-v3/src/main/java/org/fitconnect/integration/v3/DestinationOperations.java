@@ -80,7 +80,10 @@ final class DestinationOperations {
                         case "key" -> dev.fitko.fitconnect.rest.model.jwk.ApiJwk.class;
                         default -> throw new SessionException("invalid_input");
                     };
-            return mapper.writeValueAsString(mapper.readValue(document, type));
+            var value = mapper.readValue(document, type);
+            return "patch".equals(kind) && callbackRemoval(mapper, document)
+                    ? DestinationWriteTransport.withoutCallback(mapper, value)
+                    : mapper.writeValueAsString(value);
         } catch (SessionException failure) {
             throw failure;
         } catch (Exception failure) {
@@ -146,7 +149,8 @@ final class DestinationOperations {
             var client =
                     new DestinationApiClient(
                             new RequestHeaders(current),
-                            new DestinationWriteTransport(authorized),
+                            new DestinationWriteTransport(
+                                    authorized, callbackRemoval(mapper, patch)),
                             IntegrationEnvironment.current().destinationApi());
             return http.json(client.patchDestination(UUID.fromString(destinationId), value));
         } catch (SessionException failure) {
@@ -154,6 +158,12 @@ final class DestinationOperations {
         } catch (Exception failure) {
             throw new SessionException("resource_unavailable");
         }
+    }
+
+    private static boolean callbackRemoval(
+            tools.jackson.databind.json.JsonMapper mapper, String document) {
+        var callback = mapper.readTree(document).path("callback");
+        return callback.isNull() || callback.isObject() && callback.isEmpty();
     }
 
     public String ownDestinationKeys(String id, int offset, int limit) {

@@ -37,6 +37,33 @@ test('an API rejection keeps bounded technical details available without repeati
   );
 });
 
+test('an uncertain save exposes the verification label without permitting another write', async ({
+  page,
+}) => {
+  await page.goto('http://127.0.0.1:1420/test-fixtures/destination-manager.html');
+  await page.evaluate(() => {
+    window.__destinationFixture.updateFailure = {
+      error: 'invalid_resource',
+      verification: 'sdk_ack:contactInformation',
+    };
+  });
+  await page.getByRole('button', { name: 'Eigene Destinations laden', exact: true }).click();
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click();
+  await page.getByLabel('Name', { exact: true }).fill('Onlinedienst Nord Test');
+  await page.getByRole('button', { name: 'Änderungsvorschau erstellen', exact: true }).click();
+  const preview = page.locator('[aria-labelledby="update-preview-title"]');
+  const save = preview.getByRole('button', {
+    name: 'Diese Änderungen verbindlich in der gewählten Umgebung speichern',
+    exact: true,
+  });
+  await save.click();
+  await expect(preview).toContainText('Der Ausgang mindestens einer Änderung ist ungewiss.');
+  await expect(save).toHaveCount(0);
+  await preview.getByText('Technische Fehlerdetails', { exact: true }).click();
+  await expect(preview.locator('[data-destination-verification]')).toHaveText('sdk_ack:contactInformation');
+  expect(await page.evaluate(() => window.__destinationFixture.writes)).toBe(1);
+});
+
 test('destination details open visibly, return focus and preserve a shared selection', async ({ page }) => {
   await page.goto('http://127.0.0.1:1420/test-fixtures/destination-manager.html');
   await page.getByRole('button', { name: 'Eigene Destinations laden', exact: true }).click();

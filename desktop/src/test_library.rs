@@ -110,6 +110,8 @@ struct Message {
     attachments: Vec<Attachment>,
     process_message: Option<Process>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    sender_reference: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     service_identifier: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     service_name: Option<String>,
@@ -176,10 +178,19 @@ impl Pack {
             {
                 return Err("test_pack_invalid");
             }
-            for value in std::iter::once(&item.request).chain(item.reply.iter()) {
+            for (index, value) in std::iter::once(&item.request)
+                .chain(item.reply.iter())
+                .enumerate()
+            {
                 let message: Message =
                     serde_json::from_value(value.clone()).map_err(|_| "test_pack_invalid")?;
                 if message.data.len() > 512 * 1024
+                    || value.get("senderReference").is_some_and(|_| {
+                        index != 0
+                            || message.sender_reference.as_ref().is_none_or(|reference| {
+                                !name(reference, 1024) || reference.encode_utf16().count() > 1024
+                            })
+                    })
                     || message.schema_uri.len() > 4096
                     || !["application/json", "application/xml"]
                         .contains(&message.mime_type.as_str())

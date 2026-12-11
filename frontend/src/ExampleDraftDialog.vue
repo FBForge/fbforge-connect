@@ -3,8 +3,7 @@ import { ref, shallowRef, watch, nextTick, onBeforeUnmount, useId } from 'vue';
 import XmlMessageChoice from './XmlMessageChoice.vue';
 import { useExampleMessages } from './use-example-messages.js';
 import { generateExample } from './generate-example.js';
-import { errorMessage } from './diagnostics.js';
-const props = defineProps({ contextKey: String });
+const props = defineProps({ contextKey: String, explain: { type: Function, required: true } });
 const dialog = ref(null),
   request = shallowRef(null),
   pending = ref(false),
@@ -53,7 +52,7 @@ async function apply() {
     const draft = await generateExample(options.source, options.mimeType, options.uri, requestedRoot.value);
     if (stamp === revision) finish(draft);
   } catch (cause) {
-    if (stamp === revision) error.value = errorMessage(cause);
+    if (stamp === revision) error.value = props.explain(cause);
   } finally {
     if (stamp === revision) pending.value = false;
   }

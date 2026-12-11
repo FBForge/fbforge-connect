@@ -1,17 +1,17 @@
 {
   "format": 1,
-  "version": "1.5.4",
+  "version": "1.5.5",
   "target": "windows-x86_64",
   "signerFingerprint": "5BADCA2665EF59DCF8A23D8B707F0DB480836771",
   "archive": {
-    "url": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.win.x64.zip",
-    "bytes": 225774978,
-    "sha256": "0d9e0228b2674137ea1a2853566c98a0278ad52ab2582c3d6dbd75373848c395"
+    "url": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.x64.zip",
+    "bytes": 225800047,
+    "sha256": "90169f5e551010bfbd0208b50d9b2fa8988ef396cccbd46b0cc8cae03e22a4a4"
   },
   "source": {
-    "url": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.tar.gz",
-    "bytes": 63702396,
-    "sha256": "1af1117a228f1b5bc7fa91a0dabc37848a99e7d25188e9be8043332ce721dfd3"
+    "url": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.tar.gz",
+    "bytes": 63759806,
+    "sha256": "90284644e5568732c15fc4f4312fd0f09ac14c14e5b29fba3909d4da4e281b1e"
   },
   "files": [
     {
@@ -87,12 +87,12 @@
     {
       "path": "clamd.exe",
       "bytes": 279552,
-      "sha256": "d052be9cb42b3798e7a7a65c48a51a4253d8685d7720679b4279007fd6a1aa3f"
+      "sha256": "7d340f777663ef655b0a6e35dd5bc9200cc3c3680f43b75fdaa07277314da04e"
     },
     {
       "path": "clamscan.exe",
       "bytes": 292352,
-      "sha256": "f368912f61ddea8b302acf9114891ec57f8a45b0de77f076b1d19c960bc6f7cf"
+      "sha256": "0662897fc4a4bdc2e27edc0a2740b78b94a5e78588af5cc60f6d04fe02d96be0"
     },
     {
       "path": "concrt140.dll",
@@ -102,67 +102,62 @@
     {
       "path": "freshclam.exe",
       "bytes": 264192,
-      "sha256": "4032fdd45184333d7c963eec87664a8339c6f31dc5ae94bb5008fe5e88feaf1f"
+      "sha256": "63092fb85ab8dbc685d77448d50480f2b27af01a83e5b4c9da689c0f85eef5c1"
     },
     {
       "path": "json-c.dll",
-      "bytes": 58368,
-      "sha256": "08e0518f7e4ef40fd7b90a2846825974cffb2dacec62fa881404c0cc3e7866b8"
+      "bytes": 64000,
+      "sha256": "f0483e7bdd1d0d53ade1ffa86786e989969ac3ccdc508436f025a5e6cb04158e"
     },
     {
       "path": "libbz2.dll",
       "bytes": 78336,
-      "sha256": "2838dc37de3174f9c23b4828e037e64975490e377cec79f40a90d1ac01ffda71"
+      "sha256": "52fcbab1be0523b7adb6f016f351da1f81e1f0f228fda54cbcd2da5d2429f2b3"
     },
     {
       "path": "libclamav.dll",
-      "bytes": 31218176,
-      "sha256": "5d7e525494e8a5c27282ce015b3444dfe230b982feecf7e477142a45be85b41a"
+      "bytes": 31223296,
+      "sha256": "7626eed468c71aaa4ea275bdb44eb8e1ff8d82d55eafe014876d375812e09a64"
     },
     {
       "path": "libclammspack.dll",
       "bytes": 116736,
-      "sha256": "52ab290affa5f734ddcfbd20723e279fb71a412c3ecd518fe8814990957be5ba"
+      "sha256": "4ae8de0eb79aa25c5a9a11b0b8f28245c9f1dafd674c5cf20bb28736ab0bc9fa"
     },
     {
       "path": "libclamunrar.dll",
       "bytes": 442368,
-      "sha256": "fa35ccd05b9c82c0b000af12716ef3819d67516ddd5e940ed22221d627e3718e"
+      "sha256": "7512d919ad04893fb26c13ff3d33ed6ecdc7d354793c07ac99677ade313e48eb"
     },
     {
       "path": "libclamunrar_iface.dll",
       "bytes": 46592,
-      "sha256": "032d5eabad191243218830ce05360b8de82f14b3abe0b52179acfff47d291ae3"
+      "sha256": "06b24fde7ad4a12fe0696d8e2df823fa9f334c97da16bf4ec2449acabc7ff430"
     },
     {
       "path": "libcrypto-3-x64.dll",
-      "bytes": 7373824,
-      "sha256": "283a0f725ea2f0187de8a4be49c70eb211f9b759d3174429fb28d2235e9e4e31"
+      "bytes": 7049216,
+      "sha256": "e3c206d86d70f99b89048870429e310e5466d5ffbb4865709696f8f0685087ec"
     },
     {
       "path": "libcurl.dll",
-      "bytes": 861184,
-      "sha256": "07642f8668ff23fe987c33a92ad92d52ad8c7c58e0e2306af6332e38a7433876"
+      "bytes": 851456,
+      "sha256": "0dfd6176867261c37170e4d15b059c283dc6aee5aaa7df034200c4c3f8708ca4"
     },
     {
       "path": "libfreshclam.dll",
-      "bytes": 29215232,
-      "sha256": "6cf691eac0473c1392edcc7189ac9075ce76d85de6cb95253b48559744e8e0eb"
-    },
-    {
-      "path": "libssh2.dll",
-      "bytes": 305664,
-      "sha256": "832813cd782ce2327753e0208e8053391bc0795093045f8c476913ff757fcdd3"
+      "bytes": 29216256,
+      "sha256": "9027b594708752414456f624133ea3335754cc52dda6e2bc31818912930b0fb2"
     },
     {
       "path": "libssl-3-x64.dll",
-      "bytes": 1331200,
-      "sha256": "db1119dcf3d2c85d2031c7413e7f6a4cbd67fb6380ba816b59ec129d1e14b16d"
+      "bytes": 1303552,
+      "sha256": "d6015f8a2c2b01c7c5dfd81cfc9fc90566aa312c278671dd29a23916e208de65"
     },
     {
       "path": "libxml2.dll",
-      "bytes": 1222144,
-      "sha256": "222bee0a9763efba1bd8291d0e1762f70417f0c4fc38bc4f4d4dd546ed866dfd"
+      "bytes": 1215488,
+      "sha256": "7a38ab4b6000444fb73baa27054f63893c66dff9734e8d18b7da78426fcc9116"
     },
     {
       "path": "msvcp140.dll",
@@ -191,28 +186,28 @@
     },
     {
       "path": "nghttp2.dll",
-      "bytes": 154624,
-      "sha256": "9b408e9346718e52ac09b92ee3e2e277c1d20941071946324cafee5585323893"
+      "bytes": 156672,
+      "sha256": "eadc95dc640c8bfafceabd2c81423341956f3245803a244ef78f55c63fc9c18e"
     },
     {
       "path": "pcre2-8.dll",
-      "bytes": 387584,
-      "sha256": "e5628f9a9f55ecf367db84cb25609ecc7dfa8245b3fc49d05781a2f0ac38280a"
+      "bytes": 386048,
+      "sha256": "158e432bb60f5b954664ead53251afcecc9a9e366004169660ac9e5f5f1a5a32"
     },
     {
       "path": "pdcurses.dll",
       "bytes": 251904,
-      "sha256": "e114dafaad1895adff84cc6c9d294df34eca4e02c05ce0f62229234cfd6300f8"
+      "sha256": "7c92a1cb87fca56545159e98eed15d576197f88edaa06d10a73812ea79a2db49"
     },
     {
       "path": "pthreadVC3.dll",
       "bytes": 103936,
-      "sha256": "4eccadb925b73eb08c8041f856be6c3d162f22183e6cb08449c7ef1746d8a17f"
+      "sha256": "b671e3d2f2ea28bd2630e59caf82c6356322c7dbae7b350733f936b92448bafc"
     },
     {
       "path": "sigtool.exe",
-      "bytes": 29249536,
-      "sha256": "1794061099bf9f5d9edbb82a359c506c6fe20b63de6392b30ab8e7362aee9006"
+      "bytes": 29250560,
+      "sha256": "91513a3518bb87c18a7254ab8ac3d3edb366b35a65e558ec00711da1cc82e3a5"
     },
     {
       "path": "vcruntime140.dll",

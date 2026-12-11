@@ -19,6 +19,7 @@ export function useSendTestCases({ act, currentDraft, props, selectSchema, draft
     serviceName,
     region,
     caseId,
+    senderReference,
     offerReplies,
     replySchema,
     replyMime,
@@ -48,6 +49,10 @@ export function useSendTestCases({ act, currentDraft, props, selectSchema, draft
     if (item.request.processMessage && active.apiVersion !== 'v3') {
       error.value =
         'Dieser Prozesstest benötigt API v3. Bitte die API-Version wechseln und erneut verbinden.';
+      return;
+    }
+    if (item.request.senderReference && active.apiVersion !== 'v2') {
+      error.value = 'Dieser Test enthält eine Absenderreferenz und benötigt API v2 mit SDK 3.x.';
       return;
     }
     await act('Testfall lokal übernehmen', async () => {
@@ -96,6 +101,7 @@ export function useSendTestCases({ act, currentDraft, props, selectSchema, draft
       selectSchema();
       serviceName.value = request.serviceName;
       region.value = request.region || '';
+      senderReference.value = request.senderReference || '';
       caseId.value =
         process &&
         active.apiVersion === 'v3' &&

@@ -88,8 +88,9 @@ final class Sender {
     }
 
     SendResult send(SubmissionInput input, UUID attemptId) {
-        if (input.fromDestinationId() == null || sent.size() >= 32)
-            throw new SessionException("invalid_submission");
+        if (input.fromDestinationId() == null
+                || input.senderReference() != null
+                || sent.size() >= 32) throw new SessionException("invalid_submission");
         Addressing address =
                 input.processMessage() == null
                         ? Addressing.toService(

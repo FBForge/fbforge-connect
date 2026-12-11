@@ -20,8 +20,38 @@ public record SubmissionInput(
         List<Attachment> attachments,
         UUID caseId,
         ProcessMessage processMessage,
-        ReplyOffer replyOffer) {
+        ReplyOffer replyOffer,
+        String senderReference) {
     private static final int FILE_LIMIT = 32 * 1024 * 1024;
+
+    public SubmissionInput(
+            UUID fromDestinationId,
+            UUID destinationId,
+            String serviceIdentifier,
+            String serviceName,
+            String region,
+            URI schemaUri,
+            String mimeType,
+            byte[] data,
+            List<Attachment> attachments,
+            UUID caseId,
+            ProcessMessage processMessage,
+            ReplyOffer replyOffer) {
+        this(
+                fromDestinationId,
+                destinationId,
+                serviceIdentifier,
+                serviceName,
+                region,
+                schemaUri,
+                mimeType,
+                data,
+                attachments,
+                caseId,
+                processMessage,
+                replyOffer,
+                null);
+    }
 
     public SubmissionInput(
             UUID fromDestinationId,
@@ -64,6 +94,8 @@ public record SubmissionInput(
         text(serviceIdentifier, 1024, false);
         text(serviceName, 256, false);
         text(region, 128, true);
+        text(senderReference, 1024, true);
+        if (senderReference != null && senderReference.isBlank()) invalid();
         // Validate without allocating a char buffer proportional to the entire payload.
         try (var reader =
                 new InputStreamReader(

@@ -16,9 +16,11 @@ export function fictionalValues(schema, field = '') {
   if (/vorname|first.?name|given.?name/.test(hint)) return ['Erika', 'Anna', 'Li'];
   if (/familienname|nachname|surname|last.?name/.test(hint)) return ['Mustermann'];
   if (/e.?mail/.test(hint)) return ['erika.mustermann@example.invalid'];
+  if (/\biban\b/.test(hint)) return ['DE00000000000000000000', 'DE00 0000 0000 0000 0000 00'];
+  if (/\bbic\b|\bswift\b/.test(hint)) return ['TESTDE00XXX', 'TESTDE00'];
   if (/dateiname|file.?name/.test(hint)) return ['testanlage.pdf', 'beispiel.xml'];
   if (/telefon|phone|mobile|mobilnummer|fax/.test(hint))
-    return ['+49 30 00000000', '+493000000000', '03000000000'];
+    return ['+49 30 00000000', '+493000000000', '03000000000', '(030) 00000000'];
   if (/postleitzahl|\bplz\b|postal.?code|post.?code|zip.?code/.test(hint)) return ['12345'];
   if (/hausnummerzusatz|house.?number.?suffix/.test(hint)) return ['a'];
   if (/hausnummer|house.?number/.test(hint)) return ['12'];

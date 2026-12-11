@@ -1,6 +1,7 @@
 import { parseOffers, validOffers } from './destination-offers.js';
 import { requestResource } from './resources.js';
 import { destinationExtraFields, validDestinationExtras } from './destination-extras.js';
+import { validDestinationVerification } from './destination-verification.js';
 
 const uuid = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -122,12 +123,14 @@ export function checkedPreview(data, expectedId, expectedRows) {
         'afterJson',
         'status',
         'error',
-        ...['httpStatus', 'problemType'].filter((key) => Object.hasOwn(row || {}, key)),
+        ...['httpStatus', 'problemType', 'verification'].filter((key) => Object.hasOwn(row || {}, key)),
       ]) ||
       (row.httpStatus != null &&
         (!Number.isInteger(row.httpStatus) || row.httpStatus < 100 || row.httpStatus > 599)) ||
       (row.problemType != null &&
         (typeof row.problemType !== 'string' || !/^[a-z][a-z0-9-]{0,127}$/.test(row.problemType))) ||
+      (row.verification != null &&
+        (row.status !== 'uncertain' || !row.error || !validDestinationVerification(row.verification))) ||
       (!row.error && (row.httpStatus != null || row.problemType != null)) ||
       !uuid(row.destinationId) ||
       seen.has(row.destinationId) ||

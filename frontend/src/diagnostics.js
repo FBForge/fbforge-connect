@@ -1,5 +1,5 @@
 import { receiveFailures } from './receive/failures.js';
-const sdkVersions = Object.freeze({ v2: '3.5.2', v3: '4.0.0' });
+const sdkVersions = Object.freeze({ v2: '3.6.1', v3: '4.0.1' });
 
 export async function probeAdapter(invoke, apiVersion, environment = 'TEST') {
   if (!Object.hasOwn(sdkVersions, apiVersion)) throw new Error('unsupported_api');

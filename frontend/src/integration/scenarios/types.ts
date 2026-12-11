@@ -37,6 +37,7 @@ export interface Message {
   processMessage: { processModelId: string; messageId: string } | null;
   serviceIdentifier?: string;
   serviceName?: string;
+  senderReference?: string;
   region?: string | null;
   replyOffer?: { schemaUri: string; mimeType: string; processMessages: object[] } | null;
 }

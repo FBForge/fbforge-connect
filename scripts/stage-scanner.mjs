@@ -76,7 +76,10 @@ try {
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        'Expand-Archive -LiteralPath $env:FBFC_SCANNER_ARCHIVE -DestinationPath $env:FBFC_SCANNER_EXTRACT -Force',
+        // Use the two-argument .NET API available in Windows PowerShell 5.1.
+        // The archive was signature-verified above and the scratch destination is empty.
+        "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+          '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:FBFC_SCANNER_ARCHIVE, $env:FBFC_SCANNER_EXTRACT)',
       ],
       { env: { ...process.env, FBFC_SCANNER_ARCHIVE: archive, FBFC_SCANNER_EXTRACT: extracted } },
     );

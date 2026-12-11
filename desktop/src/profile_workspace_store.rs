@@ -7,6 +7,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+#[path = "profile_workspace_verification.rs"]
+mod verification;
+use verification::valid_destination_verification;
 
 #[derive(Default, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -128,7 +131,7 @@ fn valid_snapshot(value: &Value) -> bool {
     rows.len() <= 10
         && rows.iter().all(|row| {
             row.as_object().is_some_and(|r| {
-                (6..=8).contains(&r.len())
+                (6..=9).contains(&r.len())
                     && [
                         "destinationId",
                         "name",
@@ -149,10 +152,12 @@ fn valid_snapshot(value: &Value) -> bool {
                             "error",
                             "httpStatus",
                             "problemType",
+                            "verification",
                         ]
                         .contains(&k.as_str())
                     })
             }) && row["destinationId"].as_str().is_some_and(valid_session_id)
+                && valid_destination_verification(row)
                 && (row["httpStatus"].is_null()
                     || row["httpStatus"]
                         .as_u64()

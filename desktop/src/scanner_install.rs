@@ -36,12 +36,26 @@ impl Runtime {
     }
     pub fn adopt_bundled(&mut self, source: &Path) -> Result<(), &'static str> {
         let archive = source.join("component.zip");
-        if self.current().join("engine/clamd.exe").is_file() || !archive.is_file() {
+        let current = self.current();
+        if !archive.is_file() || package::verify_engine(&current.join("engine")).is_ok() {
             return Ok(());
         }
-        self.install_offline(&archive)?;
-        self.preferences.enabled = true;
-        self.save()
+        let replacing = current.join("engine/clamd.exe").is_file();
+        let stage = unique(&self.root, "install");
+        package::unpack_offline(&archive, &stage)?;
+        if let Err(error) =
+            preserve_newer_databases(&current.join("database"), &stage.join("database"))
+        {
+            let _ = fs::remove_dir_all(&stage);
+            return Err(error);
+        }
+        // commit verifies every selected database with the new pinned engine before replacement.
+        self.commit(stage)?;
+        if !replacing {
+            self.preferences.enabled = true;
+            self.save()?;
+        }
+        Ok(())
     }
     pub fn commit(&mut self, stage: PathBuf) -> Result<(), &'static str> {
         let checked =
@@ -229,6 +243,36 @@ fn ensure_database_progress(current: &Path, next: &Path) -> Result<(), &'static 
             if candidate.0 < previous.0 || candidate.1 < previous.1 {
                 return Err("scanner_database_rollback");
             }
+        }
+    }
+    Ok(())
+}
+
+fn preserve_newer_databases(current: &Path, next: &Path) -> Result<(), &'static str> {
+    for name in package::DATABASES {
+        let old_file = current.join(name);
+        let Ok(old) = database_header(&old_file) else {
+            continue;
+        };
+        let next_file = next.join(name);
+        let candidate = database_header(&next_file)?;
+        if candidate.0 >= old.0 && candidate.1 >= old.1 {
+            continue;
+        }
+        let stem = name.trim_end_matches(".cvd");
+        let signature = format!("{stem}-{}.cvd.sign", old.0);
+        let old_signature = current.join(&signature);
+        for (file, max) in [(&old_file, 400 * 1024 * 1024), (&old_signature, 65536)] {
+            let meta = fs::symlink_metadata(file).map_err(|_| "scanner_database_invalid")?;
+            if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > max {
+                return Err("scanner_database_invalid");
+            }
+        }
+        fs::copy(&old_file, &next_file).map_err(failure)?;
+        fs::copy(&old_signature, next.join(&signature)).map_err(failure)?;
+        if old.0 != candidate.0 {
+            fs::remove_file(next.join(format!("{stem}-{}.cvd.sign", candidate.0)))
+                .map_err(failure)?;
         }
     }
     Ok(())

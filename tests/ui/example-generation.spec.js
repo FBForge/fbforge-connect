@@ -9,8 +9,8 @@ async function setup(page, reply, options = {}) {
   await page.goto(
     `http://127.0.0.1:1420/test-fixtures/${reply ? 'application-view.html?browser=1' : 'sending.html'}`,
   );
-  await page.evaluate(({ mime = 'application/json', packet, nativeError }) => {
-    const fixture = (window.__exampleFixture = { calls: [], packet, nativeError });
+  await page.evaluate(({ mime = 'application/json', packet, nativeError, schema }) => {
+    const fixture = (window.__exampleFixture = { calls: [], packet, nativeError, schema });
     const original = window.__TAURI_INTERNALS__.invoke;
     window.__TAURI_INTERNALS__.invoke = async (command, args) => {
       fixture.calls.push(command);
@@ -27,7 +27,7 @@ async function setup(page, reply, options = {}) {
         const uri = result.data.schemaUri;
         const body = fixture.packet || {
           schemaPackage: 1,
-          documents: { [uri]: { result: 'error', error: { msg: 'Not Found', code: 404 } } },
+          documents: { [uri]: fixture.schema ?? { result: 'error', error: { msg: 'Not Found', code: 404 } } },
         };
         const bytes = new TextEncoder().encode(JSON.stringify({ ...body, schemaUri: uri }));
         Object.assign(result.data, {
@@ -54,6 +54,122 @@ async function setup(page, reply, options = {}) {
 for (const reply of [false, true]) {
   const content = reply ? '#reply-data' : '#send-data';
   const buttonName = reply ? 'Fiktiven Antwortentwurf erzeugen' : 'Fiktive Beispieldaten erzeugen';
+  test(`${reply ? 'reply' : 'submission v2'} generates constrained fictional IBAN and BIC values`, async ({
+    page,
+  }) => {
+    await setup(page, reply, {
+      schema: {
+        type: 'object',
+        required: ['iban', 'bic'],
+        properties: {
+          iban: {
+            title: 'IBAN',
+            type: 'string',
+            pattern: '^[A-Z]{2}[0-9]{20}$',
+            minLength: 22,
+            maxLength: 22,
+          },
+          bic: {
+            title: 'BIC',
+            type: 'string',
+            pattern: '^[A-Z]{6}[A-Z0-9]{5}$',
+            minLength: 11,
+            maxLength: 11,
+          },
+        },
+      },
+    });
+    if (!reply) await page.getByRole('button', { name: 'API wechseln', exact: true }).click();
+    await page.getByRole('button', { name: buttonName, exact: true }).click();
+    if (reply) await page.getByRole('button', { name: 'Für diese Verbindung erlauben', exact: true }).click();
+    const chooser = page.getByRole('dialog', { name: 'Fiktive Beispieldaten', exact: true });
+    await chooser.getByRole('button', { name: 'Beispieldaten übernehmen', exact: true }).click();
+    await expect(chooser).toBeHidden();
+    const values = JSON.parse(await page.locator(content).inputValue());
+    expect(values.iban).toMatch(/^[A-Z]{2}[0-9]{20}$/);
+    expect(values.bic).toMatch(/^[A-Z]{6}[A-Z0-9]{5}$/);
+  });
+  test(`${reply ? 'reply' : 'submission v2'} generates a fictional phone number matching a required spaced format`, async ({
+    page,
+  }) => {
+    const pattern =
+      '^([(]{1}[0-9]{3,5}[)]{1}[\\ ]{1}[0-9]+)|([+]{1})[0-9]{2,4}[\\ ]{1}[0-9]{3}[\\ ]{1}[0-9]+$';
+    await setup(page, reply, {
+      schema: {
+        type: 'object',
+        required: ['phone'],
+        properties: {
+          phone: { title: 'Telefonnummer', type: 'string', minLength: 1, maxLength: 23, pattern },
+        },
+      },
+    });
+    if (!reply) await page.getByRole('button', { name: 'API wechseln', exact: true }).click();
+    await page.getByRole('button', { name: buttonName, exact: true }).click();
+    if (reply) await page.getByRole('button', { name: 'Für diese Verbindung erlauben', exact: true }).click();
+    const chooser = page.getByRole('dialog', { name: 'Fiktive Beispieldaten', exact: true });
+    await chooser.getByRole('button', { name: 'Beispieldaten übernehmen', exact: true }).click();
+    await expect(chooser).toBeHidden();
+    expect(JSON.parse(await page.locator(content).inputValue()).phone).toMatch(new RegExp(pattern));
+    expect(
+      await page.evaluate(() =>
+        window.__exampleFixture.calls.some((command) =>
+          ['prepare_send', 'prepare_reply', 'execute_send', 'execute_reply'].includes(command),
+        ),
+      ),
+    ).toBe(false);
+  });
+  test(`${reply ? 'reply' : 'submission v2'} reuses schema consent and explains local generation failures`, async ({
+    page,
+  }) => {
+    await setup(page, reply);
+    if (!reply) {
+      await page.getByRole('button', { name: 'API wechseln', exact: true }).click();
+    }
+    await page.evaluate(() => {
+      const original = window.__TAURI_INTERNALS__.invoke;
+      window.__exampleFixture.grants = [];
+      window.__TAURI_INTERNALS__.invoke = async (command, args) => {
+        if (!['load_send_schema', 'load_reply_schema'].includes(command)) return original(command, args);
+        const request = JSON.parse(args.schemaDocument);
+        window.__exampleFixture.grants.push(request.allowExternalSchemas);
+        if (!request.allowExternalSchemas) throw 'schema_consent_required';
+        const result = await original(command, args);
+        const uri = result.data.schemaUri;
+        const bytes = new TextEncoder().encode(
+          JSON.stringify({
+            schemaPackage: 1,
+            schemaUri: uri,
+            documents: { [uri]: false },
+          }),
+        );
+        Object.assign(result.data, {
+          totalBytes: bytes.length,
+          byteOffset: 0,
+          chunk: btoa(String.fromCharCode(...bytes)),
+        });
+        return result;
+      };
+    });
+    const original = '{"test":"unverändert"}';
+    await page.locator(content).fill(original);
+    const trigger = page.getByRole('button', { name: buttonName, exact: true });
+    await trigger.click();
+    await page.getByRole('button', { name: 'Für diese Verbindung erlauben', exact: true }).click();
+    const chooser = page.getByRole('dialog', { name: 'Fiktive Beispieldaten', exact: true });
+    await expect(chooser).toBeVisible();
+    await chooser.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await trigger.click();
+    await expect(chooser).toBeVisible();
+    const expectedGrants = reply ? [true, true] : [false, true, true];
+    expect(await page.evaluate(() => window.__exampleFixture.grants)).toEqual(expectedGrants);
+    await chooser.getByRole('button', { name: 'Beispieldaten übernehmen', exact: true }).click();
+    await expect(chooser.getByRole('alert')).toContainText(
+      reply ? 'kein vollständiger fiktiver Antwortentwurf' : 'kein vollständiger Beispielentwurf',
+    );
+    expect(await page.evaluate(() => window.__exampleFixture.grants)).toEqual(expectedGrants);
+    await chooser.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await expect(page.locator(content)).toHaveValue(original);
+  });
   test(`${reply ? 'reply' : 'submission'} preserves text and selected files on schema API errors`, async ({
     page,
   }) => {

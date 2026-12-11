@@ -40,6 +40,17 @@ fn public_json_roundtrip_needs_no_password_and_excludes_private_fields() {
     assert!(serde_json::from_value::<Backup>(value).is_err());
 }
 #[test]
+fn backup_parser_rejects_nested_raw_value_markers() {
+    let mut backup = sample();
+    let nested = json!({"$serde_json::private::RawValue": "[[1]]"}).to_string();
+    backup.configuration = json!({"$serde_json::private::RawValue": nested});
+    let bytes = serde_json::to_vec(&backup).unwrap();
+    let error = serde_json::from_slice::<Backup>(&bytes).err().unwrap();
+    assert!(error
+        .to_string()
+        .contains("unsupported nesting of RawValue"));
+}
+#[test]
 fn destination_api_client_count_is_public_read_only_snapshot_metadata() {
     for count in [json!(null), json!(0), json!(1)] {
         let mut backup = sample();

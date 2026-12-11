@@ -16,5 +16,9 @@ defineProps({ failure: { type: Object, required: true } });
       Problemtyp:
       <code data-destination-problem>{{ failure.problemType }}</code>
     </p>
+    <p v-if="failure.verification">
+      Prüfschritt:
+      <code data-destination-verification>{{ failure.verification }}</code>
+    </p>
   </details>
 </template>
