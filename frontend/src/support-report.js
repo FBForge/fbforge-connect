@@ -1,8 +1,11 @@
 import { diagnosticCode } from './diagnostics.js';
+import { sdkDiagnostics } from './sdk-diagnostics.ts';
 import { productName } from './product.js';
 
-// Deliberately exclude arguments, response bodies, identifiers, paths and free-form messages.
+// Arguments and response bodies stay private. Structured SDK details are local-only and excluded from exports.
 export const operationLabels = Object.freeze({
+  profile_answer_schemas: 'Antwortschemas im Profil verwalten',
+  destination_backups: 'Zustellpunkt-Sicherungen verwalten',
   install_local_scanner: 'Lokalen Scanner installieren',
   update_local_scanner_database: 'Virensignaturen aktualisieren',
   local_scanner_preferences: 'Scanner-Updateeinstellung ändern',
@@ -135,6 +138,12 @@ const codeLabels = new Map([
   ['data_schema_invalid', 'Fachdaten passen nicht zum Schema'],
   ['message_content_missing', 'Noch keine entschlüsselten Fachdaten verfügbar'],
   ['data_format_invalid', 'Datenformat ungültig'],
+  ['network_tls_error', 'TLS-Verbindung abgelehnt'],
+  ['network_dns_error', 'Namensauflösung fehlgeschlagen'],
+  ['network_timeout', 'Netzwerk-Zeitlimit'],
+  ['network_connection_failed', 'Verbindung fehlgeschlagen'],
+  ['proxy_authentication_required', 'Proxy-Anmeldung erforderlich'],
+  ['network_trust_unavailable', 'Zusätzliche CA nicht verfügbar'],
   ['schema_tls_error', 'Schema-Verbindung nicht sicher'],
   ['schema_network_error', 'Schemaquelle nicht erreichbar'],
   ['schema_http_error', 'Schemaquelle meldet einen Fehler'],
@@ -164,6 +173,8 @@ const codeLabels = new Map([
 ]);
 export function diagnosticContext(entry) {
   const version = api(entry.apiVersion);
+  if (['open_saved_profile', 'open_session', 'check_session', 'open_session_for_api'].includes(entry.command))
+    return version ? `Anmeldedienst · API ${version}` : 'Anmeldedienst';
   return version ? `API ${version}` : 'Lokal';
 }
 export function diagnosticResult(entry) {
@@ -174,13 +185,15 @@ export function diagnosticResult(entry) {
     tone: ['failed', 'uncertain', 'partial', 'conflict', 'expired'].includes(entry.state) ? 'warn' : 'info',
   };
 }
-function safeEntry(entry) {
+function safeEntry(entry, includeSdk = false) {
   if (!entry || !Object.hasOwn(operationLabels, entry.command)) return null;
+  const details = includeSdk ? sdkDiagnostics(entry) : [];
   return Object.freeze({
     time:
       typeof entry.time === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(entry.time)
         ? entry.time
         : null,
+    ...(details.length ? { diagnostics: Object.freeze(details) } : {}),
     command: entry.command,
     apiVersion: api(entry.apiVersion),
     result: entry.result === 'returned' ? 'returned' : 'rejected',
@@ -206,7 +219,7 @@ export function createDiagnosticLog() {
   };
   return {
     record(entry) {
-      const safe = safeEntry(entry);
+      const safe = safeEntry(entry, true);
       if (safe) {
         entries = [safe, ...entries].slice(0, 100);
         notify();
@@ -228,7 +241,8 @@ export function observeInvoke(operation, record, clock = () => performance.now()
     const started = clock();
     let result = 'returned',
       code = null,
-      state = null;
+      state = null,
+      diagnostics = [];
     try {
       const response = await operation(command, args);
       const data = response?.data ?? response;
@@ -238,6 +252,7 @@ export function observeInvoke(operation, record, clock = () => performance.now()
     } catch (cause) {
       result = 'rejected';
       code = diagnosticCode(cause);
+      diagnostics = sdkDiagnostics(cause);
       throw cause;
     } finally {
       try {
@@ -249,6 +264,7 @@ export function observeInvoke(operation, record, clock = () => performance.now()
           state,
           code,
           durationMs: Math.round(clock() - started),
+          ...(diagnostics.length ? { diagnostics } : {}),
         });
       } catch {
         /* A diagnostic failure must not replace a result or cause a retry. */
@@ -279,6 +295,9 @@ export function buildSupportReport({
         probes[apiVersion]?.environment === environment &&
         probes[apiVersion]?.apiVersion === apiVersion,
     })),
-    operations: entries.slice(0, 100).map(safeEntry).filter(Boolean),
+    operations: entries
+      .slice(0, 100)
+      .map((entry) => safeEntry(entry))
+      .filter(Boolean),
   };
 }

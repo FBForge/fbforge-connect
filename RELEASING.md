@@ -6,6 +6,23 @@ die ursprünglich für 0.2.1 vorgesehenen Korrekturen. Der
 und verbleibende Prüfgrenzen. Der folgende Ablauf gilt für künftige Releases.
 Ein erfolgreicher Branch-Test ersetzt keine Freigabe des endgültigen Main-Pakets.
 
+Auf `release/0.4.0` ist die nächste Version noch unveröffentlicht. Browser-Fixtures
+prüfen die neuen Integrationstests mit fiktiven Daten. Vor der Freigabe müssen
+dieselben Abläufe am Windows-Kandidaten mit echten TEST-Zugängen abgenommen werden.
+Dabei auch eine v2/v3-Testserie nach einem Neustart öffnen, gespeicherte Abweichungen
+wiederfinden und mehrere unterschiedliche Antworten nach der Annahme im selben
+Vorgang nachweisen. Prozessnachrichten bleiben v3 vorbehalten. Alle Serienstarts
+und Schreibaktionen müssen weiterhin ausdrücklich erfolgen.
+
+Der Upgrade-Test darf für die veröffentlichte 0.3.0 auf das dauerhaft gespeicherte
+Release-Paket zurückgreifen, wenn dessen Actions-Kopie abgelaufen oder gelöscht
+ist. Asset-ID, vollständige Archiv-Prüfsumme und ursprünglicher Signiercommit sind
+in `scripts/load-upgrade-baseline.py` festgelegt. Signierlauf, unabhängige
+Paketprüfung, Manifest und Windows-Signatur werden weiterhin geprüft. Nach einer
+neuen Veröffentlichung diesen geprüften Ausgangsstand ausdrücklich aktualisieren.
+Für neue Release-Kandidaten bleiben die zugehörigen Actions-Artefakte erforderlich.
+Unsignierte Windows-Testinstaller werden 14 Tage aufbewahrt.
+
 ## Live-Abnahme
 
 1. Nach [BUILDING.md](BUILDING.md) bauen und die normalen `Checks` ausführen.
@@ -22,7 +39,10 @@ und `SUBSCRIBERSECRET`. Der Sender benötigt eine aktive eigene Typ-C-Destinatio
 mit Verwaltungsrechten und bereits freigegebenen Metadatenversionen 2.0.0 und 3.0.0.
 Der Subscriber benötigt Destination-Verwaltung und Empfang. Die vorhandene
 Sender-Destination wird nicht verändert. Alle Schreibtests verwenden fiktive Daten
-und eine eigens angelegte TEST-Destination. Diese wird anschließend deaktiviert.
+und eine eigens angelegte TEST-Destination. Die Sicherungsprobe legt zusätzlich
+eine unaktivierte Kopie für den Anlageassistenten und die gemeinsame Bearbeitung an.
+Die Kopie wird anschließend gelöscht. Die aktivierte Empfangs-Destination wird
+deaktiviert und bleibt bis zum serverseitig vorgegebenen Löschtermin erhalten.
 Die früheste Löschung nach `canBeDecommissionedAt` sowie Eigentümer und Zustand
 vor einer späteren Löschung erneut prüfen. Schlüssel und Sicherungen werden nicht hochgeladen.
 
@@ -34,14 +54,18 @@ Bearbeitungen betreffen ausschließlich die neue Test-Destination.
 | --- | --- |
 | Ohne `validation_run` | Nur nativer Kern, keine installierte Oberfläche |
 | `ui_probe=true` | App-Start, reguläres Fensterschließen mit Neustart und NVDA ohne TEST-Zugänge. Standardmodus: native Dateiexporte, bei lokalem Scanner auch Start und Signaturupdate-Abbruch. Online-Modus siehe unten. |
-| `ui_only=true` | Vollständige installierte Client-Abnahme mit echter TEST-Verbindung und validiertem Installer. Die separate SDK-Matrix wird ausdrücklich nicht ausgeführt. |
-| `review_only=true` | Neue 0.3-Oberflächenfunktionen und vollständiger nativer TEST-Austausch |
+| `ui_only=true` | Installierter Client mit echter TEST-Verbindung und validiertem Installer. Die separate SDK-Matrix entfällt. Ohne `review_only` läuft die vollständige Oberflächenabnahme. |
+| `review_only=true` | Vertiefte Oberflächenprüfung einschließlich Sicherungen, Testserien und gespeicherter Abläufe. Die ersten Standardrunden entfallen. Der native TEST-Austausch bleibt aktiv, sofern `ui_only` nicht gesetzt ist. |
+| `base_only=true` | Gezielt die ersten v2/v3-Austauschgruppen, Sammel- und manuelle Empfangsentscheidungen, einzelne Destination-Bearbeitung, lokale Werkzeuge und Proxy-Nutzung nachprüfen. Erfordert `ui_only` und einen validierten Installer. Nicht mit `review_only` oder `ui_probe` kombinierbar. |
 | Keine Umfangsbeschränkung | Separate SDK-Matrix und vollständige Oberflächenabnahme des angegebenen Installers |
 
 `ui_only` benötigt eine gültige `validation_run` und ist nicht mit `ui_probe`
 kombinierbar. Die Ausgabe benennt den begrenzten Umfang ausdrücklich. Ein Fehler in
 der normalen SDK-Matrix bleibt ein Fehler und wird nicht automatisch wiederholt.
 Getrennte Läufe helfen, Plattformstörungen von der Client-Abnahme zu unterscheiden.
+Unabhängige Funktionsgruppen werden auch nach einem Fehler weiter geprüft.
+Der Abschlussbericht nennt bestandene und fehlgeschlagene Gruppen. Bereits ein
+Fehler lässt den Gesamtlauf scheitern. Ungewisse Schreibversuche werden nicht wiederholt.
 
 Mit `online_scanner=true` beginnt die Oberfläche ohne installierte Scanner-Komponente.
 Die Abnahme prüft Online-Einrichtung, ausdrücklichen Abbruch und erneuten Versuch.
@@ -73,6 +97,17 @@ V-PKI benötigt vollständige Ketten und erreichbare Sperrprüfungen. Außerdem 
   Daten. Fehlgeschlagene oder abgebrochene Downloads dürfen keine Annahme auslösen.
   Vorbereitete Empfangsaktionen gelten höchstens 60 Sekunden.
 - Geschützte Aufbewahrung, Sicherung, Neustart, Tastatur, Skalierung und Screenreader.
+- Öffentliche Zustellpunkt-Sicherung im Windows-Profil anlegen und nach Neustart
+  öffnen. JSON ohne Passwort exportieren und in ein Profil derselben Umgebung
+  importieren. Private Felder, beschädigte Dateien und abgebrochene Auswahl prüfen.
+  Neue Anlage mit getrennt gewählten Profil-Schlüsseln sowie Bearbeitung einer
+  bestehenden eigenen Destination erst nach Vorschau bestätigen. Nach dem Öffnen
+  der Sicherungen alle anderen Navigationsbereiche auf fremde Inhalte prüfen.
+- Geführte Tests mit externer Gegenstelle und mit beiden Connect-Profilen, Übernahme
+  aus Vorgängen, Datensätze, abweichende Inhalte und Anlagen, signierte
+  Empfangsbestätigungen, Antwortbezüge und v3-Nachreichungen im selben Case.
+  Warten nach Profilwechsel und Abbruch beenden. Durchläufe nach Neustart öffnen,
+  fehlgeschlagene Versuche erhalten und gegen eine geschützte Referenz vergleichen.
 - Abhängigkeiten einschließlich Maven-, Rust- und Plattformpfaden gegen aktuelle
   Meldungen prüfen und [SECURITY.md](SECURITY.md) aktualisieren.
 
@@ -154,7 +189,8 @@ Privaten Schlüssel und Passwort nie in Git, Transkripte oder Artefakte überneh
    Interaktiven Runner bereitstellen und `windows-signing` freigeben.
 3. Den gesamten Lauf einschließlich `verify-package` abwarten. Geprüft werden App,
    Deinstallationsprogramm, Setup, Zeitstempel, Installation und Upgrade.
-4. Einen unveröffentlichten stabilen Release-Entwurf `0.3.0` mit Tag `v0.3.0` und
+4. Einen unveröffentlichten stabilen Release-Entwurf der freizugebenden Version,
+   beispielsweise `0.4.0` mit Tag `v0.4.0`, und
    geprüftem Main-SHA vorbereiten. Beschreibung aus `RELEASE_NOTES.md` übernehmen.
 5. `Attach verified candidate to draft` mit Signierlauf-ID, Commit, Installer-SHA-256,
    Version und Entwurfs-ID ausführen. Zuordnung und Herkunft werden geprüft.
@@ -162,7 +198,7 @@ Privaten Schlüssel und Passwort nie in Git, Transkripte oder Artefakte überneh
    und `latest.json` prüfen. Erst danach den passenden Tag und Entwurf veröffentlichen.
 
 `windows-alpha-signed-setup` ist ein interner Artefaktname, keine Versionsvorgabe.
-Die Paketversion muss 0.3.0 sein. Die Tauri-Signatur entsteht **nach** Authenticode
+Die Paketversion muss der freizugebenden Version entsprechen. Die Tauri-Signatur entsteht **nach** Authenticode
 und bindet mit `--app-version` die Version. `update-release.py` erzeugt das Manifest,
 der unabhängige Runner prüft mit `verify-update`. Nach dieser Prüfung weder
 Installer verändern noch neu bauen oder separat neu signieren.
@@ -217,6 +253,10 @@ endgültigen signierten Pakets.
 Exporte nach [CONTRIBUTING.md](CONTRIBUTING.md#anleitung-pflegen) erzeugen. Die
 [0.3-Anleitung](https://fbforge.de/connect/hilfe/0.3/start) ist auf Website-Main
 veröffentlicht. Die Kennzeichnung als Vorbereitung ist seit dem Software-Release entfernt.
+Die 0.4-Anleitung wird aus diesem Branch exportiert. Vor Freigabe von 0.4.0
+unter `/connect/hilfe/0.4` im Website-Repository bereitstellen und alle Kapitel
+einschließlich `tests` prüfen. Bis dahin bleibt die öffentliche 0.3-Anleitung
+der Einstieg für die veröffentlichte App.
 Bei Änderungen Website und Wiki im Browser prüfen. Ältere Anleitungen erhalten.
 Bei künftigen Veröffentlichungen vorbereitende Kennzeichnungen im Hilfe-Einstieg
 des Website-Repositories entfernen. Die Versions- und Downloadmetadaten werden automatisch aktualisiert.

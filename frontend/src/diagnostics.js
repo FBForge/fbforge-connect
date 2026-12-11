@@ -19,7 +19,7 @@ export async function probeAdapter(invoke, apiVersion, environment = 'TEST') {
 }
 
 export function errorMessage(code) {
-  const receiveCode = typeof code === 'string' ? code : code?.message;
+  const receiveCode = typeof code === 'string' ? code : (code?.code ?? code?.message);
   if (typeof receiveCode === 'string' && Object.hasOwn(receiveFailures, receiveCode))
     return receiveFailures[receiveCode].message;
   const messages = {
@@ -35,6 +35,7 @@ export function errorMessage(code) {
       'Für diese lokale Kopie sind noch keine entschlüsselten Fachdaten verfügbar. Öffnen Sie die Nachricht im Empfang und entschlüsseln und prüfen Sie die Inhalte zuerst.',
     export_expired:
       'Der Zielordner ist nicht mehr für diesen Durchlauf freigegeben. Bitte den Download erneut starten.',
+    receipt_review_required: 'Bitte die Schemaabweichungen im Annahmedialog ausdrücklich bestätigen.',
     batch_review_required:
       'Die Dateien wurden gespeichert. Offene technische Prüfungen oder die fehlende Malwarescan-Freigabe erfordern eine manuelle Entscheidung.',
     batch_list_changed:
@@ -54,6 +55,13 @@ export function errorMessage(code) {
     engine_protocol_error: 'Die Antwort des lokalen Java-Kerns ist ungültig.',
     vault_profile_required:
       'Bitte zuerst mit einem gespeicherten Windows-Profil verbinden. Die automatisch erzeugten privaten Schlüssel müssen vor der Registrierung gesichert sein.',
+    backup_invalid: 'Die Zustellpunkt-Sicherung ist ungültig oder beschädigt.',
+    backup_unavailable: 'Die Zustellpunkt-Sicherung konnte nicht gelesen oder gespeichert werden.',
+    schema_library_invalid:
+      'Ein gespeichertes Antwortschema ist ungültig. Bitte die Definition in den Testwerkzeugen prüfen.',
+    schema_library_conflict: 'Das Antwortschema wurde inzwischen geändert. Bitte die Bibliothek neu laden.',
+    schema_library_limit:
+      'Die Antwortschema-Bibliothek ist voll. Pro Profil können bis zu 32 Definitionen gespeichert werden.',
     vault_unavailable:
       'Der geschützte Windows-Speicher ist nicht verfügbar. Bitte das Benutzerkonto und den freien Speicherplatz prüfen.',
     vault_pending:
@@ -76,6 +84,8 @@ export function errorMessage(code) {
       'Bitte eine Client-ID und ein Client-Secret innerhalb der zulässigen Länge eingeben.',
     reply_metadata_required:
       'An der Absender-Destination fehlt eine passende Metadatenversion für Replies. Der Betreiber muss in der Destination-Verwaltung 2.0.0 oder 3.0.0 freigeben. Prozessantworten benötigen 3.0.0. Es wurde nichts versendet.',
+    verification_failed:
+      'Die Prüfung durch das FIT-Connect-SDK ist fehlgeschlagen. Prüfen Sie die technischen Fehlerangaben und das Event Log.',
     reply_channel_missing:
       'Diese Einreichung bietet keinen unterstützten FIT-Connect-Antwortkanal an. Für einen Antworttest muss der Absender beim Versand ein Antwortangebot mitgeben.',
     schema_id_mismatch:
@@ -90,12 +100,24 @@ export function errorMessage(code) {
     certificate_status_unknown:
       'Der Sperrstatus des V-PKI-Zertifikats konnte nicht sicher festgestellt werden. Bitte die Erreichbarkeit der Zertifikatsdienste prüfen und erneut versuchen. Die Aktion wurde nicht freigegeben.',
     authentication_failed: 'Die Anmeldung ist fehlgeschlagen. Bitte Client-ID und Client-Secret prüfen.',
+    network_tls_error:
+      'Die TLS-Verbindung wurde abgelehnt. Prüfen Sie das Zertifikat der Gegenstelle und bei HTTPS-Prüfung durch Ihren Proxy das von Ihrer IT freigegebene CA-Zertifikat unter Einstellungen → Netzwerk und Proxy.',
+    network_dns_error:
+      'Der Servername konnte nicht aufgelöst werden. Prüfen Sie DNS, Proxy-Host und Netzwerkverbindung.',
+    network_timeout:
+      'Die Netzwerkverbindung hat das Zeitlimit überschritten. Prüfen Sie Proxy, Firewall und die Erreichbarkeit des Dienstes.',
+    network_connection_failed:
+      'Die Verbindung konnte nicht aufgebaut werden. Prüfen Sie Proxy-Host, Port und Firewall.',
+    proxy_authentication_required:
+      'Der Proxy verlangt eine Anmeldung. Hinterlegen Sie die freigegebenen Proxy-Zugangsdaten unter Einstellungen → Netzwerk und Proxy.',
+    network_trust_unavailable:
+      'Die zusätzlichen CA-Zertifikate konnten nicht sicher eingerichtet werden. Prüfen Sie die Netzwerkeinstellungen und verbinden Sie das Profil erneut.',
     auth_unavailable: 'Der Anmeldedienst konnte nicht sicher erreicht werden. Bitte erneut versuchen.',
     endpoint_blocked:
       'Ein unzulässiges Ziel oder eine Weiterleitung wurde blockiert. Erlaubt sind ausschließlich die festen Endpunkte der gewählten Umgebung.',
     session_missing: 'Diese Sitzung ist nicht mehr verfügbar. Bitte erneut anmelden.',
   };
-  const key = typeof code === 'string' ? code : code?.message;
+  const key = typeof code === 'string' ? code : (code?.code ?? code?.message);
   return typeof key === 'string' && Object.hasOwn(messages, key)
     ? messages[key]
     : 'Die lokale Aktion ist fehlgeschlagen.';
@@ -103,6 +125,11 @@ export function errorMessage(code) {
 
 // Only stable application codes may be copied into a bug report. Never return raw native/SDK text.
 const reportableCodes = new Set([
+  'schema_library_invalid',
+  'schema_library_conflict',
+  'schema_library_limit',
+  'backup_invalid',
+  'backup_unavailable',
   ...Object.keys(receiveFailures),
   'export_failed',
   'export_expired',
@@ -121,6 +148,7 @@ const reportableCodes = new Set([
   'scanner_update_failed',
   'scanner_scan_failed',
 
+  'receipt_review_required',
   'batch_review_required',
   'batch_list_changed',
   'batch_selection_limit',
@@ -149,6 +177,12 @@ const reportableCodes = new Set([
   'engine_protocol_error',
   'invalid_credentials',
   'authentication_failed',
+  'network_tls_error',
+  'network_dns_error',
+  'network_timeout',
+  'network_connection_failed',
+  'proxy_authentication_required',
+  'network_trust_unavailable',
   'auth_unavailable',
   'endpoint_blocked',
   'session_missing',
@@ -181,13 +215,13 @@ const reportableCodes = new Set([
   'content_cleanup_failed',
 ]);
 export function diagnosticCode(cause) {
-  const code = typeof cause === 'string' ? cause : cause?.message;
+  const code = typeof cause === 'string' ? cause : (cause?.code ?? cause?.message);
   return typeof code === 'string' && reportableCodes.has(code) ? code : 'unknown_error';
 }
 
 /** Preserve fatal transport failures so callers retire native session handles after an uncertain write. */
 export function uncertainOperationError(cause) {
-  const code = typeof cause === 'string' ? cause : cause?.message;
+  const code = typeof cause === 'string' ? cause : (cause?.code ?? cause?.message);
   return [
     'engine_timeout',
     'engine_disconnected',

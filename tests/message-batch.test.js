@@ -1,3 +1,4 @@
+import { emptySchemaLibrary } from './helpers/schema-library.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runMessageBatch } from '../frontend/src/message-batch.js';
@@ -128,7 +129,7 @@ function fixture(settings = {}) {
     calls,
     outcomes,
     options: {
-      invoke,
+      invoke: emptySchemaLibrary(invoke),
       session,
       items: [{ submissionId: id(3) }, { submissionId: id(6) }],
       destinationId: id(2),
@@ -218,6 +219,8 @@ test('only expressly allowed absence of a malware scan can pass, other warnings 
       results.every((row) => row.saved),
       true,
     );
+    if (warnings.includes('DATA_SCHEMA_INVALID'))
+      assert.ok(results.every((row) => row.error === 'data_schema_invalid'));
   }
 });
 test('an uncertain acknowledgement stops the batch without retrying or accepting another message', async () => {
@@ -254,6 +257,31 @@ test('a successful configured malware scan allows bulk acceptance while other re
     assert.equal(
       f.calls.some((row) => row.command === 'execute_receipt'),
       warnings.length === 1,
+    );
+  }
+});
+
+test('explicit batch consent accepts verified schema deviations and preserves the review acknowledgement', async () => {
+  const f = fixture({ warnings: ['DATA_SCHEMA_INVALID', 'MALWARE_SCAN_PASSED'] });
+  f.options.allowSchemaInvalid = true;
+  const result = await runMessageBatch(f.options);
+  assert.deepEqual(
+    result.map((row) => row.status),
+    ['accepted', 'accepted'],
+  );
+  assert.ok(f.calls.filter((c) => c.command === 'execute_receipt').every((c) => c.reviewConfirmed === true));
+});
+
+test('schema consent never releases an additional unclassified data or metadata warning', async () => {
+  for (const warning of ['DATA', 'METADATA']) {
+    const f = fixture({ warnings: ['DATA_SCHEMA_INVALID', warning, 'MALWARE_SCAN_NOT_CONFIGURED'] });
+    f.options.allowSchemaInvalid = true;
+    f.options.allowNoScanner = true;
+    const result = await runMessageBatch(f.options);
+    assert.ok(result.every((row) => row.status === 'manual' && row.error === 'batch_review_required'));
+    assert.equal(
+      f.calls.some((c) => c.command === 'prepare_receipt' || c.command === 'execute_receipt'),
+      false,
     );
   }
 });
