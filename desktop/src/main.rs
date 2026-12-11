@@ -9,14 +9,24 @@ mod test_library_command;
 use documentation::open_documentation;
 mod case_store;
 mod cases;
+mod destination_backup_model;
+mod destination_backup_store;
+#[cfg(test)]
+mod destination_backup_tests;
+mod destination_backup_transfer;
+mod destination_backups;
 mod export_source;
 mod file_save_store;
 mod file_saves;
 mod message_export_store;
 mod message_export_stream;
 mod message_exports;
+mod portable_archive;
 mod profile_backup;
 use cases::case_workspace;
+mod answer_schema_model;
+mod answer_schemas;
+mod command_error;
 mod local_scanner;
 mod malware_scanner;
 mod profile_archive;
@@ -78,6 +88,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             application_close::close_application,
             network_commands::network_settings,
+            network_commands::inspect_network_certificate,
             network_commands::lookup_service_names,
             network_commands::save_network_settings,
             application_updates::application_update_status,
@@ -96,6 +107,7 @@ fn main() {
             case_workspace,
             update_profile,
             export_profile_backup,
+            destination_backups::destination_backups,
             import_profile_backup,
             import_profile_backup_file,
             commands::destinations::search_process_destinations,
@@ -119,6 +131,7 @@ fn main() {
             commands::destination_creation::reconcile_destination_creation,
             commands::keys::use_generated_keys,
             profile_workspace::profile_workspace,
+            answer_schemas::profile_answer_schemas,
             local_scanner::local_scanner_status,
             local_scanner::install_local_scanner,
             local_scanner::update_local_scanner_database,
@@ -213,6 +226,11 @@ fn main() {
                 .build(),
         )
         .setup(|app| {
+            network_trust_bundle::set_default_roots(
+                app.path()
+                    .resource_dir()?
+                    .join("resources/engine/ca-roots.pem"),
+            );
             let config = app
                 .path()
                 .app_data_dir()
@@ -253,3 +271,8 @@ fn main() {
 }
 
 mod scanner_install;
+
+#[path = "network_trust.rs"]
+mod network_trust;
+#[path = "network_trust_bundle.rs"]
+mod network_trust_bundle;

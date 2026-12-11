@@ -16,9 +16,11 @@ import SettingsView from './app/SettingsView.vue';
 import { provideScannerMonitor } from './app/useScannerMonitor.js';
 import ScannerActivity from './app/ScannerActivity.vue';
 import SaveFeedback from './app/SaveFeedback.vue';
-import AppIcon from './AppIcon.vue';
 import ApplicationChrome from './app/ApplicationChrome.vue';
 import WorkspaceHeading from './app/WorkspaceHeading.vue';
+import WorkspaceNotices from './app/WorkspaceNotices.vue';
+import ScenarioActivity from './app/ScenarioActivity.vue';
+import ApplicationStatus from './app/ApplicationStatus.vue';
 import { createSchemaSourceAccess, schemaSourceAccessKey } from './schema-source-access.js';
 import StartWorkspace from './StartWorkspace.vue';
 import { version } from '../../package.json';
@@ -26,7 +28,7 @@ import { errorMessage } from './diagnostics.js';
 import DestinationKeys from './DestinationKeys.vue';
 const ProcessWorkspace = defineAsyncComponent(() => import('./ProcessWorkspace.vue'));
 import { processWorkspaceKey, createProcessWorkspace } from './process-context.js';
-import DestinationManager from './DestinationManager.vue';
+const DestinationManager = defineAsyncComponent(() => import('./DestinationManager.vue'));
 import SubmissionSender from './SubmissionSender.vue';
 import { useFileNavigationGuard } from './app/useFileNavigationGuard.js';
 import { useFlowContext } from './app/useFlowContext.js';
@@ -38,6 +40,9 @@ const ApplicationHelp = defineAsyncComponent(() => import('./ApplicationHelp.vue
 const MalwareScannerSettings = defineAsyncComponent(() => import('./integration/MalwareScannerSettings.vue'));
 const TestTools = defineAsyncComponent(() => import('./TestTools.vue'));
 const testDraft = shallowRef(null);
+const scenarioSource = shallowRef(null);
+const scenarioActivity = shallowRef(null);
+const testTools = shallowRef(null);
 const toolsOpened = ref(false),
   scannerOpened = ref(false);
 const receiveTarget = shallowRef(null);
@@ -79,6 +84,7 @@ const {
   error,
   sessions,
   activeSession,
+  activeProfileName,
   selectedDestination,
   defaultDestinations,
   storageStatus,
@@ -151,6 +157,10 @@ async function changeApi(event) {
   event.target.value = apiVersion.value;
   await connections.changeApi(selected);
 }
+async function closeActiveTest() {
+  await navigate('Testwerkzeuge');
+  testTools.value?.closeTest();
+}
 const workspace = ref(null),
   viewHeading = ref(null);
 const scrollPositions = new Map();
@@ -167,9 +177,20 @@ async function navigate(name) {
 function beginTask(name) {
   if (name === 'Empfangen') receiveTab.value = 'submissions';
   void navigate(name);
-  if (!activeSession.value) showConnection();
+  if (!activeSession.value && name !== 'Testwerkzeuge') showConnection();
 }
-function openTestDraft(value) {
+async function openTestDraft(value) {
+  if (value.flowContext) {
+    await openFlowContext(value.flowContext);
+    if (
+      !activeSession.value ||
+      apiVersion.value !== value.flowContext.apiVersion ||
+      environment.value !== value.flowContext.environment ||
+      (value.flowContext.senderProfileId &&
+        storageStatus.value?.profileId !== value.flowContext.senderProfileId)
+    )
+      return;
+  }
   testDraft.value = { ...value, requestId: crypto.randomUUID() };
   beginTask('Senden');
 }
@@ -192,7 +213,7 @@ useFileNavigationGuard();
 </script>
 <template>
   <ApplicationClose
-    :busy="busy || updates.installing.value"
+    :busy="busy || updates.installing.value || Boolean(scenarioActivity?.pending)"
     :active="Boolean(activeSession)"
     :receive-browser="receiveBrowser"
   />
@@ -202,6 +223,7 @@ useFileNavigationGuard();
       :api-version="apiVersion"
       :busy="busy"
       :active-session="activeSession"
+      :profile-name="activeProfileName"
       :theme="theme"
       :theme-preference="preference"
       :section="section"
@@ -216,57 +238,24 @@ useFileNavigationGuard();
       <WorkspaceHeading ref="viewHeading" :section="section" :description="currentView.description" />
       <main id="main" ref="workspace" class="workspace-scroll" tabindex="-1" aria-label="Arbeitsbereich">
         <div :key="environment" class="workspace-content">
-          <div
-            v-if="
-              updates.state.value.version && !updates.state.value.dismissed && section !== 'Einstellungen'
-            "
-            class="connection-notice"
-            role="status"
-          >
-            <div>
-              <strong>FBForge Connect {{ updates.state.value.version }} ist verfügbar.</strong>
-              <p>Aktualisieren Sie die Anwendung, wenn Ihre aktuelle Arbeit abgeschlossen ist.</p>
-            </div>
-            <button class="button secondary" @click="navigate('Einstellungen')">Update ansehen</button>
-            <button class="button secondary" @click="updates.controller.dismiss()">Später</button>
-          </div>
-          <p v-if="environment === 'PROD'" class="environment-warning" role="status">
-            <strong>PROD · Produktivbetrieb</strong>
-            Sie arbeiten mit echten Daten. Prüfen Sie vor jeder Aktion Destination und Inhalt.
-          </p>
-          <p v-else-if="environment === 'STAGE'" class="environment-warning" role="status">
-            <strong>STAGE</strong>
-            V-PKI-Zertifikate und Zugangsdaten dieser Umgebung sind erforderlich.
-          </p>
-          <div
-            v-if="
-              !activeSession &&
-              ![
-                'Start',
-                'Diagnose',
-                'Einstellungen',
-                'Prozesse',
-                'Hilfe',
-                'Testwerkzeuge',
-                'Virenscan',
-              ].includes(section)
-            "
-            class="connection-notice"
-          >
-            <AppIcon name="connection" />
-            <div>
-              <strong>Mit FIT-Connect verbinden</strong>
-              <p>
-                Mit Ihren Zugangsdaten für {{ environment }} stehen Ihnen die Funktionen Ihrer Berechtigungen
-                zur Verfügung.
-              </p>
-            </div>
-            <button type="button" class="button secondary" @click="showConnection">
-              Verbindung herstellen
-            </button>
-          </div>
-          <p v-if="error" class="status-badge error" role="alert">{{ error }}</p>
+          <WorkspaceNotices
+            :update="updates.state.value"
+            :environment="environment"
+            :section="section"
+            :connected="Boolean(activeSession)"
+            :error="error"
+            @connect="showConnection"
+            @update="navigate('Einstellungen')"
+            @dismiss="updates.controller.dismiss()"
+          />
           <SaveFeedback />
+          <ScenarioActivity
+            :activity="scenarioActivity"
+            :busy="busy"
+            :visible="section !== 'Testwerkzeuge'"
+            @open="navigate('Testwerkzeuge')"
+            @close="closeActiveTest"
+          />
           <ScannerActivity
             :visible="['Senden', 'Empfangen'].includes(section)"
             @open="navigate('Virenscan')"
@@ -281,6 +270,7 @@ useFileNavigationGuard();
             @task="beginTask"
           />
           <SubmissionSender
+            @navigate="navigate"
             @cases="navigate('Vorgänge')"
             :visible="section === 'Senden'"
             :default-source="defaultDestinations?.sourceDestination || ''"
@@ -317,6 +307,7 @@ useFileNavigationGuard();
             @busy="resourceBusy"
             @activity="recordActivity"
             @fatal="fatal"
+            @manage-api="connections.changeApi('v3')"
             @changed="keyRevision++"
             @receive="
               (id) => {
@@ -387,6 +378,12 @@ useFileNavigationGuard();
             />
           </div>
           <CaseWorkspace
+            @test="
+              (pack) => {
+                scenarioSource = { pack, requestId: crypto.randomUUID() };
+                navigate('Testwerkzeuge');
+              }
+            "
             v-show="section === 'Vorgänge'"
             :session="activeSession"
             :busy="busy"
@@ -397,6 +394,10 @@ useFileNavigationGuard();
           />
           <ApplicationHelp v-if="section === 'Hilfe'" />
           <TestTools
+            ref="testTools"
+            :active="section === 'Testwerkzeuge'"
+            :test-source="scenarioSource"
+            @activity="scenarioActivity = $event"
             :session="activeSession"
             @busy="resourceBusy"
             v-if="toolsOpened"
@@ -477,17 +478,15 @@ useFileNavigationGuard();
         </div>
       </main>
     </div>
-    <div v-if="storageStatus?.error" class="storage-warning" role="alert">
-      Schlüsselbestand noch nicht gesichert. Bitte unter „Verbinden“ erneut sichern.
-    </div>
-    <footer class="app-statusbar">
-      <span class="status-connection">
-        <span class="connection-dot" :class="{ connected: activeSession }" aria-hidden="true"></span>
-        {{ busy ? 'Aktion läuft …' : activeSession ? 'Angemeldet' : 'Nicht verbunden' }}
-      </span>
-      <span>{{ environment }} · API {{ apiVersion }}</span>
-      <button type="button" @click="navigate('Diagnose')">{{ trace.length }} technische Aufrufe</button>
-    </footer>
+    <ApplicationStatus
+      :storage-error="Boolean(storageStatus?.error)"
+      :busy="busy"
+      :connected="Boolean(activeSession)"
+      :environment="environment"
+      :api-version="apiVersion"
+      :count="trace.length"
+      @diagnostics="navigate('Diagnose')"
+    />
   </div>
   <ConnectionDialog
     :api-version="apiVersion"

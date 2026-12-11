@@ -11,6 +11,7 @@ defineProps({
   apiVersion: String,
   busy: Boolean,
   activeSession: Object,
+  profileName: String,
   theme: String,
   themePreference: String,
   section: String,
@@ -46,9 +47,24 @@ const emit = defineEmits(['api', 'connection', 'theme', 'navigate', 'environment
           <option value="v2">v2</option>
         </select>
       </label>
-      <button class="connection-button" type="button" @click="emit('connection')">
+      <button
+        class="connection-button"
+        :class="{ 'has-profile': activeSession && profileName }"
+        type="button"
+        @click="emit('connection')"
+      >
         <span class="connection-dot" :class="{ connected: activeSession }" aria-hidden="true"></span>
-        {{ activeSession ? 'Verbunden' : 'Verbinden' }}
+        <span class="connection-copy">
+          <span class="connection-state">{{ activeSession ? 'Verbunden' : 'Verbinden' }}</span>
+          <span
+            v-if="activeSession && profileName"
+            id="active-profile-name"
+            class="connection-profile"
+            :title="profileName"
+          >
+            {{ profileName }}
+          </span>
+        </span>
         <AppIcon name="connection" />
       </button>
       <AppearancePicker :theme="theme" :preference="themePreference" @change="emit('theme', $event)" />
@@ -84,3 +100,15 @@ const emit = defineEmits(['api', 'connection', 'theme', 'navigate', 'environment
     </div>
   </aside>
 </template>
+
+<style scoped>
+.connection-profile {
+  display: block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: inherit;
+  font-weight: 600;
+}
+</style>
