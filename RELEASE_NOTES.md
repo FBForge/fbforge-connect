@@ -1,6 +1,6 @@
 # Versionshinweise
 
-## 0.4.0 (unveröffentlicht)
+## 0.4.0
 
 - Bei Einreichungen über API v2 mit SDK 3.x eine optionale Absenderreferenz
   (SenderReference) mitgeben. Die Versandbestätigung zeigt den Wert an und
