@@ -11,6 +11,7 @@
     <script type="module">
       import { createApp, h, ref } from 'vue';
       import ExampleDraftDialog from '../src/ExampleDraftDialog.vue';
+      import { explain } from '../src/send/messages.js';
       import '../src/styles/index.css';
       const context = ref('first'),
         component = ref(null);
@@ -38,7 +39,7 @@
             },
             'Beispielauswahl öffnen',
           ),
-          h(ExampleDraftDialog, { ref: component, contextKey: context.value }),
+          h(ExampleDraftDialog, { ref: component, contextKey: context.value, explain }),
         ],
       }).mount('#app');
     </script>
