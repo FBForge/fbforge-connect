@@ -39,6 +39,10 @@ const { prepared, working, error, dialog, confirmedSchemaValidation, confirmedSe
         </dd>
         <dt>Vorgang</dt>
         <dd>{{ prepared.summary.caseId || 'Neuer Vorgang' }}</dd>
+        <template v-if="prepared.summary.senderReference">
+          <dt>Absenderreferenz</dt>
+          <dd>{{ prepared.summary.senderReference }}</dd>
+        </template>
         <dt>Schema</dt>
         <dd>{{ prepared.summary.schemaUri }}</dd>
         <dt>Fachdaten</dt>

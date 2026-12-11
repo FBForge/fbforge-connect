@@ -29,6 +29,20 @@ test('portable test packages retain exact JSON/XML bytes, attachments and reply 
   );
   assert.equal(parsed.cases[1].request.data, pack().cases[1].request.data);
 });
+
+test('SenderReference survives draft export and portable test package round trips', async () => {
+  const request = { ...pack().cases[0].request, senderReference: 'Test-Ä/123' };
+  const exported = await packFromDraft(request, new Blob([request.data]), []);
+  assert.equal(parseTestPack(serializeTestPack(exported)).cases[0].request.senderReference, 'Test-Ä/123');
+  for (const invalid of ['', ' ', 'x'.repeat(1025), 'line\nbreak', 123, {}]) {
+    const value = pack();
+    value.cases[0].request.senderReference = invalid;
+    assert.throws(() => validateTestPack(value), /test_pack_invalid/);
+  }
+  const value = pack();
+  value.cases[0].reply.senderReference = 'not-a-request';
+  assert.throws(() => validateTestPack(value), /test_pack_invalid/);
+});
 test('packages reject credentials, ambiguous attachments, wrong schema IDs and incompatible replies', () => {
   for (const mutate of [
     (p) => (p.clientSecret = 'never-allowed'),

@@ -12,14 +12,30 @@ function stable(value) {
         )
       : value;
 }
+function sortMembership(values) {
+  if (Array.isArray(values)) {
+    values.sort((a, b) => JSON.stringify(stable(a)).localeCompare(JSON.stringify(stable(b))));
+  }
+}
 function normalized(value) {
   const copy = structuredClone(value);
-  if (!Array.isArray(copy?.publicServices)) return copy;
-  for (const service of copy.publicServices) {
-    const standards = service?.replyChannels?.fitConnect?.processStandards;
-    if (Array.isArray(standards)) standards.sort();
+  // Only these list paths are Sets in the SDK. Sort without deduplicating,
+  // and do not normalize unknown arrays or discard values.
+  if (Array.isArray(copy?.publicServices)) {
+    for (const service of copy.publicServices) {
+      sortMembership(service?.regions);
+      sortMembership(service?.submissionSchemas);
+      sortMembership(service?.replyChannels?.fitConnect?.processStandards);
+    }
+    sortMembership(copy.publicServices);
   }
-  copy.publicServices.sort((a, b) => JSON.stringify(stable(a)).localeCompare(JSON.stringify(stable(b))));
+  if (Array.isArray(copy?.processMessages)) {
+    for (const message of copy.processMessages) {
+      sortMembership(message?.regions);
+      sortMembership(message?.schemas);
+    }
+    sortMembership(copy.processMessages);
+  }
   return copy;
 }
 export function sameDestinationOffers(left, right) {

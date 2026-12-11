@@ -186,6 +186,45 @@ test('fictional data also follows the loaded external schema graph', () => {
   assert.deepEqual(JSON.parse(jsonExample(bundle)), { vorname: 'Erika' });
 });
 
+test('phone examples satisfy a schema requiring a parenthesized area code or spaced international number', () => {
+  const uri = 'https://example.invalid/application.json';
+  const pattern = '^([(]{1}[0-9]{3,5}[)]{1}[\\ ]{1}[0-9]+)|([+]{1})[0-9]{2,4}[\\ ]{1}[0-9]{3}[\\ ]{1}[0-9]+$';
+  const result = JSON.parse(
+    jsonExample({
+      schemaPackage: 1,
+      schemaUri: uri,
+      documents: {
+        [uri]: {
+          type: 'object',
+          required: ['phone'],
+          properties: {
+            phone: { title: 'Telefonnummer', type: 'string', minLength: 1, maxLength: 23, pattern },
+          },
+        },
+      },
+    }),
+  );
+  assert.match(result.phone, new RegExp(pattern));
+  assert.ok(result.phone.length <= 23);
+});
+
+test('bank reference fields receive fictional values satisfying their string constraints', () => {
+  for (const [title, pattern, minLength, maxLength] of [
+    [
+      'IBAN',
+      '^[a-zA-Z]{2}[0-9]{2}[\\ ]?[a-zA-Z0-9]{4}[\\ ]?[0-9]{4}[\\ ]?[0-9]{4}[\\ ]?([a-zA-Z0-9]?){1,4}[\\ ]?([a-zA-Z0-9]?){0,11}$',
+      5,
+      34,
+    ],
+    ['BIC', '^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}[A-Z0-9]{0,3}$', 8, 11],
+    ['SWIFT-Code', '^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}$', 8, 8],
+  ]) {
+    const value = JSON.parse(jsonExample({ type: 'string', title, pattern, minLength, maxLength }));
+    assert.match(value, new RegExp(pattern));
+    assert.ok(value.length >= minLength && value.length <= maxLength);
+  }
+});
+
 test('JSON generation delegates untrusted constraints to a worker and always terminates it', async (t) => {
   let terminated = 0,
     input;

@@ -11,7 +11,7 @@
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>2026-10-15T00:00:00Z</project.build.outputTimestamp>
-    <bouncycastle.version>1.86</bouncycastle.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
   </properties>
   <dependencyManagement><dependencies>
     <!-- Keep certificate and crypto modules on the same patched SDK-compatible release. -->

@@ -76,6 +76,7 @@ function validateAttachments(attachments) {
 function validateMessage(message, request = false) {
   const fields = ['schemaUri', 'mimeType', 'data', 'attachments', 'processMessage'];
   if (request) fields.push('serviceIdentifier', 'serviceName', 'region', 'replyOffer');
+  if (request && Object.hasOwn(message || {}, 'senderReference')) fields.push('senderReference');
   if (
     !exact(message, fields) ||
     !uri(message.schemaUri) ||
@@ -86,6 +87,7 @@ function validateMessage(message, request = false) {
   testDataBytes(message.data, message.mimeType).fill(0);
   validateAttachments(message.attachments);
   if (!request) return;
+  if (Object.hasOwn(message, 'senderReference') && !text(message.senderReference, 1024)) bad();
   if (
     !(
       text(message.serviceIdentifier, 4096) ||
@@ -228,6 +230,7 @@ export async function packFromDraft(draft, dataFile, attachments, schemas = []) 
     ].map((key) => [key, JSON.parse(JSON.stringify(draft[key]))]),
   );
   request.serviceName ||= 'Eigener Prozesstest';
+  if (draft.senderReference != null) request.senderReference = draft.senderReference;
   request.data = new TextDecoder('utf-8', { fatal: true }).decode(await dataFile.arrayBuffer());
   request.attachments = [];
   for (const item of attachments) {

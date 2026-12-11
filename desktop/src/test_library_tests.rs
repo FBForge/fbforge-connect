@@ -11,6 +11,35 @@ fn source() -> Value {
 fn pack() -> Pack {
     serde_json::from_value(source()).unwrap()
 }
+#[test]
+fn sender_reference_survives_native_pack_roundtrip_with_bounded_request_values() {
+    let mut value = source();
+    value["cases"][0]["request"]["senderReference"] = json!("Vorgang-Ä/123");
+    let parsed: Pack = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(parsed.validate(), Ok(()));
+    assert_eq!(serde_json::to_value(parsed).unwrap(), value);
+    for invalid in [
+        json!(null),
+        json!(""),
+        json!(" "),
+        json!("x".repeat(1025)),
+        json!("line\nbreak"),
+        json!(123),
+    ] {
+        value["cases"][0]["request"]["senderReference"] = invalid;
+        assert!(serde_json::from_value::<Pack>(value.clone())
+            .unwrap()
+            .validate()
+            .is_err());
+    }
+    let mut reply = source();
+    reply["cases"][0]["reply"]["senderReference"] = json!("request-only");
+    reply["cases"][0]["reply"]["serviceIdentifier"] = json!("cannot-disguise-a-reply");
+    assert!(serde_json::from_value::<Pack>(reply)
+        .unwrap()
+        .validate()
+        .is_err());
+}
 fn root() -> PathBuf {
     std::env::temp_dir().join(format!(
         "fbforge-library-test-{}-{}",

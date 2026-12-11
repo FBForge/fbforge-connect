@@ -61,6 +61,61 @@ const nativeOrder = (value) =>
 const envelope = (data) =>
   nativeOrder({ apiVersion: session.apiVersion, sessionId: session.sessionId, environment: 'TEST', data });
 
+test('v2 binds SenderReference to the confirmed snapshot and rejects changed native references', async () => {
+  const active = { ...session, apiVersion: 'v2' };
+  for (const tampered of [false, true]) {
+    const request = { ...draft, fromDestinationId: null, senderReference: 'Vorgang-Ä/123' };
+    let document;
+    const invoke = async (command, args) => {
+      const reply = (data) => ({ apiVersion: 'v2', sessionId: active.sessionId, environment: 'TEST', data });
+      if (command === 'begin_content') {
+        request.senderReference = 'later edit';
+        return reply({ contentId: content, totalBytes: 2, receivedBytes: 0, complete: false });
+      }
+      if (command === 'append_content')
+        return reply({ contentId: content, totalBytes: 2, receivedBytes: 2, complete: true });
+      if (command === 'prepare_send') {
+        document = JSON.parse(args.sendDocument);
+        const { contentId: _content, ...snapshot } = document;
+        return reply({
+          attempt: identity,
+          summary: { ...snapshot, dataBytes: 2, senderReference: tampered ? 'changed' : 'Vorgang-Ä/123' },
+        });
+      }
+      if (command === 'cancel_send') return reply({ ...identity, status: 'cancelled' });
+      return reply({ contentId: content });
+    };
+    const result = prepareSend(invoke, active, request, new Blob(['{}']), []);
+    if (tampered) await assert.rejects(result, /engine_protocol_error/);
+    else assert.equal((await result).summary.senderReference, 'Vorgang-Ä/123');
+    assert.equal(document.senderReference, 'Vorgang-Ä/123');
+  }
+});
+
+test('invalid references and all nonempty v3 references fail before staging content', async () => {
+  for (const [apiVersion, references] of [
+    ['v2', ['', '   ', 'x'.repeat(1025), 'line\nbreak', 123, {}]],
+    ['v3', ['reference']],
+  ]) {
+    for (const senderReference of references) {
+      let calls = 0;
+      await assert.rejects(
+        prepareSend(
+          async () => {
+            calls++;
+          },
+          { ...session, apiVersion },
+          { ...draft, senderReference },
+          new Blob(['{}']),
+          [],
+        ),
+        /invalid_submission/,
+      );
+      assert.equal(calls, 0);
+    }
+  }
+});
+
 test('preparing uploads bytes, confirms native summary and releases staging without any send call', async () => {
   const calls = [];
   const invoke = async (command, args) => {
@@ -74,6 +129,7 @@ test('preparing uploads bytes, confirms native summary and releases staging with
       assert.deepEqual(JSON.parse(args.sendDocument), {
         ...draft,
         replyOffer: null,
+        senderReference: null,
         contentId: content,
         attachments: [],
       });

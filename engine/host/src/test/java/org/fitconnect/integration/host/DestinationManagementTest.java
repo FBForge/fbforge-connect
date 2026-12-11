@@ -37,6 +37,7 @@ class DestinationManagementTest {
         final Map<String, JsonObject> documents = new HashMap<>();
         final List<String> calls = new ArrayList<>(), patches = new ArrayList<>();
         int denyAt = -1, uncertainAt = -1, deniedStatus = 403;
+        boolean ignoresCallbackRemoval;
         java.util.function.Consumer<JsonObject> normalizeResponse = value -> {};
 
         Remote() {
@@ -101,7 +102,17 @@ class DestinationManagementTest {
                                     "publicForRouting")
                             .containsAll(patch.keySet()));
             patch.entrySet()
-                    .forEach(entry -> documents.get(id).add(entry.getKey(), entry.getValue()));
+                    .forEach(
+                            entry -> {
+                                if ("callback".equals(entry.getKey())
+                                        && entry.getValue() instanceof JsonObject object
+                                        && object.isEmpty()
+                                        && !ignoresCallbackRemoval)
+                                    documents.get(id).remove("callback");
+                                else if (!ignoresCallbackRemoval
+                                        || !"callback".equals(entry.getKey()))
+                                    documents.get(id).add(entry.getKey(), entry.getValue());
+                            });
             if (patches.size() == uncertainAt) throw new SessionException("resource_unavailable");
             var response = documents.get(id).deepCopy();
             if (response.get("callback") instanceof JsonObject callback) callback.remove("secret");
@@ -115,6 +126,11 @@ class DestinationManagementTest {
     void backupExtrasUseTheSdkAndKeepCallbackSecretsOutOfPreviewsAndHistory() throws Exception {
         var remote = new Remote();
         var manager = new DestinationManagement(ApiVersion.V3, remote);
+        remote.normalizeResponse =
+                value -> {
+                    if (value.get("senderAccessRestricted") instanceof JsonObject access)
+                        access.remove("allowedSenders");
+                };
         String secret = "synthetic-callback-secret-of-at-least-32-characters";
         try (var registry = registry();
                 var session = session(registry, ApiVersion.V3, remote)) {
@@ -143,6 +159,143 @@ class DestinationManagementTest {
                                                     + B
                                                     + "\"]}}",
                                             A)));
+        }
+    }
+
+    @Test
+    void explicitCallbackRemovalSurvivesTheSdkAndIsVerifiedWithoutRepeatingPatch()
+            throws Exception {
+        for (boolean ignoresCallbackRemoval : List.of(false, true)) {
+            var remote = new Remote();
+            remote.ignoresCallbackRemoval = ignoresCallbackRemoval;
+            var manager = new DestinationManagement(ApiVersion.V3, remote);
+            try (var registry = registry();
+                    var session = session(registry, ApiVersion.V3, remote)) {
+                var preview = manager.prepare(session, request("{\"callback\":null}", A));
+                assertTrue(
+                        JsonParser.parseString(preview.changes().getFirst().afterJson())
+                                .getAsJsonObject()
+                                .get("callback")
+                                .isJsonNull());
+                var result = manager.execute(session, preview.attemptId());
+                assertEquals(ignoresCallbackRemoval ? "uncertain" : "completed", result.status());
+                assertEquals(List.of("{\"callback\":{}}"), remote.patches);
+                assertEquals(ignoresCallbackRemoval, remote.documents.get(A).has("callback"));
+                assertEquals(
+                        ignoresCallbackRemoval
+                                ? List.of("GET " + A, "GET " + A, "PATCH " + A)
+                                : List.of("GET " + A, "GET " + A, "PATCH " + A, "GET " + A),
+                        remote.calls);
+            }
+        }
+    }
+
+    @Test
+    void combinedRemovalAcceptsOmittedEmptyCcButNotChangedContactFields() throws Exception {
+        for (boolean changesPhone : List.of(false, true)) {
+            var remote = new Remote();
+            var manager = new DestinationManagement(ApiVersion.V3, remote);
+            remote.normalizeResponse =
+                    value -> {
+                        for (var document : List.of(value, remote.documents.get(A))) {
+                            var contact = document.getAsJsonObject("contactInformation");
+                            contact.remove("cc");
+                            if (changesPhone) contact.addProperty("phone", "456");
+                        }
+                    };
+            try (var registry = registry();
+                    var session = session(registry, ApiVersion.V3, remote)) {
+                var preview =
+                        manager.prepare(
+                                session,
+                                request(
+                                        "{\"callback\":null,\"contactInformation\":{\"cc\":[]},"
+                                                + "\"publicForRouting\":false}",
+                                        A));
+                var result = manager.execute(session, preview.attemptId());
+                assertEquals(changesPhone ? "uncertain" : "completed", result.status());
+                assertEquals(1, remote.patches.size());
+                assertFalse(remote.documents.get(A).has("callback"));
+                assertEquals(
+                        changesPhone
+                                ? List.of("GET " + A, "GET " + A, "PATCH " + A)
+                                : List.of("GET " + A, "GET " + A, "PATCH " + A, "GET " + A),
+                        remote.calls);
+            }
+        }
+    }
+
+    @Test
+    void incompleteSuccessfulPatchResponseUsesOneReadbackWithoutRepeatingTheWrite()
+            throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse = value -> value.remove("publicForRouting");
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("completed", result.status());
+            assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A, "GET " + A), remote.calls);
+        }
+    }
+
+    @Test
+    void responseWithAnOmissionAndAContradictionCannotBeConfirmedByReadback() throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse =
+                value -> {
+                    value.remove("publicForRouting");
+                    value.addProperty("name", "Unexpected name");
+                };
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview =
+                    manager.prepare(
+                            session,
+                            request("{\"publicForRouting\":true,\"name\":\"Expected name\"}", A));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("uncertain", result.status());
+            assertEquals("sdk_ack:name", result.changes().getFirst().verification());
+            assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A), remote.calls);
+        }
+    }
+
+    @Test
+    void acknowledgementForAnotherDestinationCannotBeConfirmedByReadback() throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse = value -> value.addProperty("destinationId", B);
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("uncertain", result.status());
+            assertEquals("wire_ack:destinationId", result.changes().getFirst().verification());
+            assertEquals(List.of("GET " + A, "GET " + A, "PATCH " + A), remote.calls);
+        }
+    }
+
+    @Test
+    void unsuccessfulReadbackRemainsUncertainAndStopsFurtherWrites() throws Exception {
+        var remote = new Remote();
+        remote.normalizeResponse =
+                value -> {
+                    value.remove("publicForRouting");
+                    remote.documents.get(A).remove("publicForRouting");
+                };
+        var manager = new DestinationManagement(ApiVersion.V3, remote);
+        try (var registry = registry();
+                var session = session(registry, ApiVersion.V3, remote)) {
+            var preview = manager.prepare(session, request("{\"publicForRouting\":true}", A, B));
+            var result = manager.execute(session, preview.attemptId());
+            assertEquals("uncertain", result.status());
+            assertEquals("readback:publicForRouting", result.changes().getFirst().verification());
+            assertEquals(1, remote.patches.size());
+            assertEquals(
+                    List.of("uncertain", "skipped"),
+                    result.changes().stream().map(DestinationManagement.Change::status).toList());
         }
     }
 

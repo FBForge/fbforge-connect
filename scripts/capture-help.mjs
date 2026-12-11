@@ -1,5 +1,5 @@
 import { chromium, expect } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { xmlPacket } from '../frontend/test-fixtures/xml-message-schema.js';
 import { captureReceiptHelp } from './capture-receipt-help.mjs';
@@ -8,6 +8,9 @@ import { captureSdkHelp } from './capture-sdk-help.mjs';
 import { captureDestinationBackups } from './capture-destination-backups.mjs';
 import { captureFollowups } from './capture-followups.mjs';
 
+const scannerManifest = JSON.parse(
+  await readFile(new URL('../desktop/scanner-component.json', import.meta.url), 'utf8'),
+);
 const output = process.argv[2];
 if (!output || process.argv.length !== 3)
   throw new Error('Aufruf: node scripts/capture-help.mjs <neues-Verzeichnis>');
@@ -414,29 +417,32 @@ try {
     'malware-scanner',
     page.getByRole('heading', { name: 'Scanner auswählen', exact: true, level: 2 }),
   );
-  await page.evaluate(() => {
-    const previous = window.__TAURI_INTERNALS__.invoke;
-    window.__TAURI_INTERNALS__.invoke = (command, args) =>
-      command === 'local_scanner_status'
-        ? Promise.resolve({
-            installed: true,
-            ready: true,
-            enabled: true,
-            automaticUpdates: false,
-            engineVersion: '1.5.4',
-            databaseVersion: 28168,
-            databaseCreatedAt: 1793255040,
-            databaseAgeDays: 0,
-            lastUpdate: null,
-            updateFailed: false,
-            busy: false,
-            operation: '',
-            error: null,
-            downloadedBytes: 0,
-            downloadTotalBytes: 225774978,
-          })
-        : previous(command, args);
-  });
+  await page.evaluate(
+    ({ version, archiveBytes }) => {
+      const previous = window.__TAURI_INTERNALS__.invoke;
+      window.__TAURI_INTERNALS__.invoke = (command, args) =>
+        command === 'local_scanner_status'
+          ? Promise.resolve({
+              installed: true,
+              ready: true,
+              enabled: true,
+              automaticUpdates: false,
+              engineVersion: version,
+              databaseVersion: 28168,
+              databaseCreatedAt: 1793255040,
+              databaseAgeDays: 0,
+              lastUpdate: null,
+              updateFailed: false,
+              busy: false,
+              operation: '',
+              error: null,
+              downloadedBytes: 0,
+              downloadTotalBytes: archiveBytes,
+            })
+          : previous(command, args);
+    },
+    { version: scannerManifest.version, archiveBytes: scannerManifest.archive.bytes },
+  );
   await page.getByRole('combobox', { name: 'Verfahren', exact: true }).selectOption('local');
   await page.getByText('Scanner läuft lokal', { exact: true }).waitFor();
   await capture('local-scanner', page.getByRole('heading', { name: 'Lokaler ClamAV', exact: true }));
