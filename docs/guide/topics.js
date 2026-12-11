@@ -20,7 +20,7 @@ export const helpTopics = [
       'Bei einer neueren stabilen Windows-x64-Version lesen Sie die Änderungen und wählen „Update herunterladen“. Der Fortschritt bleibt sichtbar. „Download abbrechen“ beendet den Download. Nach erfolgreicher Signaturprüfung sichern Sie offene Entwürfe und wählen „Installieren und neu starten“. Erst die native Bestätigung startet den Installer. Laufende Aktionen und offene Exporte müssen vorher beendet sein.',
     ],
     notes: [
-      'Die Abbildungen zeigen ausschließlich fiktive Testdaten. Die Anleitung auf diesem Branch bereitet Version 0.4.0 vor. Download und Versionshinweise beziehen sich auf das jeweils veröffentlichte Release.',
+      'Die Abbildungen zeigen ausschließlich fiktive Testdaten. Diese Anleitung beschreibt Version 0.4.0. Prüfen Sie die Versionsnummer in der Kopfleiste der Anwendung.',
       'Das Werkzeug ersetzt kein produktives Fachverfahren und ist keine offizielle Anwendung der FITKO.',
       'Die Anwendung wird weiterentwickelt. Ein erfolgreiches technisches Ergebnis ersetzt keine fachliche Bewertung des Antrags.',
       'Version 0.2.0 hat keinen integrierten Updater. Die erste Version mit dieser Funktion installieren Sie einmal manuell. Anschließend können neuere kompatible Releases über die App angeboten werden.',
