@@ -230,9 +230,43 @@ Die Wiki-Dateien sind nur exportiert, noch nicht in das öffentliche Wiki übern
    tatsächlicher Veröffentlichung öffentliche Versions-/Downloadmetadaten und
    den Hilfeeinstieg auf 0.4 umstellen.
 
-Es wurden keine Remote-Branches geändert, keine Actions gestartet, keine echten
-TEST-Nachrichten versandt und weder Website noch Wiki veröffentlicht.
+Bis zum Abschluss dieser lokalen Prüfung wurden keine Remote-Branches geändert,
+keine Actions gestartet und keine echten TEST-Nachrichten versandt. Website und
+Wiki wurden nicht veröffentlicht.
 Der Stand ist lokal geprüft und für die Windows-Abnahme vorbereitet, aber noch
 nicht zur Veröffentlichung freigegeben. Die vorhandenen unversionierten Dateien
 `build-windows.ps1` und `.github/hooks/impeccable.json` bleiben unverändert und
 gehören nicht zum Releasecommit.
+
+### Automatisierte Abnahme nach ausdrücklicher Freigabe
+
+Am 11. Dezember 2026 wurde der Abnahmebranch nach gesonderter Push-/TEST-Freigabe
+mit Commit `52a8db8` nach GitHub übertragen. Die vollständigen
+[Checks 48857846394](https://github.com/FBForge/fbforge-connect/actions/runs/48857846394)
+und die [Windows-Validierung 48857871683](https://github.com/FBForge/fbforge-connect/actions/runs/48857871683)
+wurden für genau diesen Commit gestartet. Windows verwendet `offline=true` und
+den geprüften signierten 0.3.0-Ausgangslauf `41542584783` für das Upgrade.
+Die echten lesenden TEST-Aufrufe und die vollständige Java-Prüfung bestanden.
+
+Der gezielte Journaltest im normalen Windows-CI-Job scheiterte am Shell-Aufruf:
+PowerShell zerlegte `-Dsurefire.failIfNoSpecifiedTests=false` in zwei Argumente.
+Maven meldete deshalb `Unknown lifecycle phase ".failIfNoSpecifiedTests=false"`.
+Die Option steht jetzt vollständig in Anführungszeichen. Die neue Regression
+`tests/windows-maven-arguments.test.js` führt die tatsächliche Workflowzeile
+gegen eine native Argumentaufzeichnung aus. Sie prüft jede vorhandene Variante
+von PowerShell 7 und Windows PowerShell. Der eigentliche Java-/Rust-Vertrag
+bleibt als separater nachfolgender CI-Schritt erforderlich.
+Unter echtem Windows-Node/Windows PowerShell wurde sie vor der Korrektur
+fehlschlagend und danach erfolgreich ausgeführt. Die bisherigen CI-Vertragstests
+bestehen weiterhin. Dieser zusätzliche Windows-Test war in den obigen lokalen
+Testzahlen noch nicht enthalten.
+
+Nach der Korrektur müssen vollständige Checks und Windows-Validierung für den
+neuen Commit erneut erfolgreich sein. Erst dann startet die freigegebene
+vollständige Live-Abnahme mit dem zugehörigen Installer, lokalem Scanner und
+allen Umfangsschaltern auf `false`. Ein fehlgeschlagener Vorlauf oder ein
+ungewisser Workflowstart wird nicht automatisch als Schreibtest wiederholt.
+Der Nachweis wird anschließend mit dem vorhandenen
+`scripts/ci/check-live-acceptance.py` gegen Commit, Validierungsversuch,
+Artefakt-ID und Prüfsumme geprüft. Signierung und Veröffentlichung sind durch
+diese Abnahmefreigabe nicht beauftragt.
