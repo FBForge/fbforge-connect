@@ -94,19 +94,24 @@ export async function reviewDestinationBackups(desktop, fixture) {
     'live_ui_backup_configuration_missing',
   );
   const owned = await fixture.readOwnedDestination();
+  const actualOffers = JSON.parse(owned.offersJson);
+  const expectedOffers = {
+    publicServices: saved.configuration.publicServices,
+    processMessages: saved.configuration.processMessages,
+  };
   const readback = {
     nameMatches: saved.configuration.name === owned.name,
     statusMatches: saved.configuration.status === owned.status,
-    offersMatch: sameDestinationOffers(
-      {
-        publicServices: saved.configuration.publicServices,
-        processMessages: saved.configuration.processMessages,
-      },
-      JSON.parse(owned.offersJson),
-    ),
+    offersMatch: sameDestinationOffers(expectedOffers, actualOffers),
   };
-  if (!Object.values(readback).every(Boolean))
-    console.error(`Real public backup readback: ${JSON.stringify(readback)}`);
+  if (!Object.values(readback).every(Boolean)) {
+    const groups = ['publicServices', 'processMessages'].filter(
+      (field) => !sameDestinationOffers({ [field]: expectedOffers[field] }, { [field]: actualOffers[field] }),
+    );
+    console.error(
+      `Real public backup readback: ${JSON.stringify({ ...readback, differingOfferGroups: groups })}`,
+    );
+  }
   check(Object.values(readback).every(Boolean), 'live_ui_backup_server_readback_differs');
   await exportSnapshot(desktop, fixture, 'ui-backup-cancel.json', true);
   await button(page, 'Sicherung importieren').click();

@@ -147,6 +147,8 @@ jobs:
       - name: Build and test both SDK adapters and the host
         working-directory: engine
         run: .\mvnw.cmd --batch-mode verify
+      - name: Verify actual Java destination snapshots in the Rust journal and Windows DPAPI
+        run: cargo +1.99.0 run --manifest-path desktop/native-contracts/Cargo.toml --locked --example destination-journal-contract -- engine/host/target/destination-journal-contract.json
       - name: Test frontend contracts
         run: npm test
       - name: Stage Java runtime and packaged adapters

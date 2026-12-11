@@ -32,7 +32,9 @@ def components(paths):
         ):
             checks['frontend'] = True
         if path.startswith('engine/'):
-            checks['engine'] = checks['frontend'] = True
+            # Java IPC and SDK projections are consumed by the native validators too.
+            # A Java-only suite cannot catch a changed snapshot rejected by Rust.
+            checks['engine'] = checks['frontend'] = checks['native'] = True
         if path.startswith('desktop/'):
             checks['native'] = checks['frontend'] = True
         if path.startswith('scripts/'):

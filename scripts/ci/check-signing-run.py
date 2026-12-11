@@ -4,6 +4,12 @@ import json
 import os
 import re
 import subprocess
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+_spec = spec_from_file_location('live_acceptance', Path(__file__).with_name('check-live-acceptance.py'))
+_live_acceptance = module_from_spec(_spec)
+_spec.loader.exec_module(_live_acceptance)
 
 
 REPOSITORY = "FBForge/fbforge-connect"
@@ -56,19 +62,28 @@ def api(path):
     return json.loads(result.stdout)
 
 
+def download(path):
+    result = subprocess.run(['gh', 'api', path], capture_output=True, check=False)
+    require(result.returncode == 0, 'signing_github_read_failed')
+    return result.stdout
+
+
 def main():
     require(os.environ.get("GITHUB_REPOSITORY") == REPOSITORY, "signing_repository_denied")
     require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "signing_event_denied")
     branch = os.environ.get("GITHUB_REF", "").removeprefix("refs/heads/")
     run_id = os.environ.get("VALIDATION_RUN", "")
     require(bool(re.fullmatch(r"[1-9][0-9]{0,18}", run_id)), "signing_run_id_invalid")
+    acceptance_id = os.environ.get('ACCEPTANCE_RUN', '')
+    require(bool(re.fullmatch(r'[1-9][0-9]{0,18}', acceptance_id)), 'signing_acceptance_run_id_invalid')
     run = api(f"repos/{REPOSITORY}/actions/runs/{run_id}")
     jobs = api(f"repos/{REPOSITORY}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     require(jobs.get("total_count", 0) <= 100, "signing_job_limit")
     environment = api(f"repos/{REPOSITORY}/environments/windows-signing")
     validate(run, jobs["jobs"], environment, os.environ.get("GITHUB_SHA", ""), branch)
     validate_artifacts(api(f"repos/{REPOSITORY}/actions/runs/{run_id}/artifacts?per_page=100"))
-    print("Exact Windows validation and signing approval policy verified.")
+    _live_acceptance.check(api, download, os.environ.get('GITHUB_SHA', ''), run_id, acceptance_id)
+    print("Exact Windows validation, full live acceptance and signing approval policy verified.")
 
 
 if __name__ == "__main__":

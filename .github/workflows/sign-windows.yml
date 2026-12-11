@@ -7,6 +7,10 @@ on:
         description: Successful Main or release-branch Windows validation for the exact Main SHA
         required: true
         type: string
+      acceptance_run:
+        description: Successful full TEST acceptance for this exact Main SHA and validation run
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -30,6 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VALIDATION_RUN: ${{ inputs.validation_run }}
+          ACCEPTANCE_RUN: ${{ inputs.acceptance_run }}
         run: python3 scripts/ci/check-signing-run.py
 
   sign:

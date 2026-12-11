@@ -85,6 +85,12 @@ export async function sendSubmission(
   await page.locator('#send-target').fill(fixture.destination);
   await page.getByRole('button', { name: 'Leistungen laden', exact: true }).click();
   await page.locator('#send-service').selectOption(fixture.service);
+  const senderReference = api === 'v2' ? 'CI-Referenz-Ä/123' : null;
+  if (senderReference) {
+    const options = page.locator('.address-options');
+    if (!(await options.evaluate((element) => element.open))) await options.locator('summary').click();
+    await page.locator('#send-sender-reference').fill(senderReference);
+  }
   if (api === 'v3') {
     const source = page.locator('#send-source');
     if (await source.evaluate((element) => element.tagName === 'SELECT')) {
@@ -178,11 +184,13 @@ export async function sendSubmission(
       .getByText('Lokaler Virenscan bereit', { exact: true })
       .waitFor({ timeout: 120000 });
   await page.getByRole('button', { name: 'Versand vorbereiten', exact: true }).click();
+  const confirmation = page.getByRole('dialog', {
+    name: 'Einreichung an FIT-Connect senden?',
+    exact: true,
+  });
+  if (senderReference) await confirmation.getByText(senderReference, { exact: true }).waitFor();
   const sendStarted = performance.now();
-  await page
-    .getByRole('dialog', { name: 'Einreichung an FIT-Connect senden?', exact: true })
-    .getByRole('button', { name: 'Jetzt an FIT-Connect senden', exact: true })
-    .click();
+  await confirmation.getByRole('button', { name: 'Jetzt an FIT-Connect senden', exact: true }).click();
   const result = page.locator('[aria-labelledby="send-title"] > div[role="status"] .status-badge');
   // Observe this one confirmed operation. A delayed response never becomes a second send.
   await until(
@@ -206,7 +214,7 @@ export async function sendSubmission(
   console.log(
     `Real desktop UI: ${api} ${xml ? 'XML' : 'JSON'} schema check, attachment and one confirmed send passed`,
   );
-  return { submissionId, caseId, text, api, invalid, processMessage };
+  return { submissionId, caseId, text, api, invalid, processMessage, senderReference };
 }
 export async function openSubmission(page, fixture, message) {
   await navigate(page, 'Empfangen');

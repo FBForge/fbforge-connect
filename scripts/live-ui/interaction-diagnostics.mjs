@@ -1,5 +1,6 @@
 // Fixed diagnostic categories only: never print Playwright call logs, input values or page text.
 import { diagnosticCode } from '../../frontend/src/diagnostics.js';
+import { validDestinationVerification } from '../../frontend/src/destination-verification.js';
 export function interactionFailure(error) {
   const message = String(error?.message || '');
   return {
@@ -72,6 +73,9 @@ export async function interactionDiagnostics(page, error) {
           .filter((n) => Number.isInteger(n) && n >= 100 && n <= 599),
         problems: (await preview.locator('[data-destination-problem]').allTextContents()).filter((v) =>
           /^[a-z][a-z0-9-]{0,127}$/.test(v),
+        ),
+        verification: (await preview.locator('[data-destination-verification]').allTextContents()).filter(
+          validDestinationVerification,
         ),
         confirm: await controlState(
           button(preview, 'Diese Änderungen verbindlich in der gewählten Umgebung speichern'),
