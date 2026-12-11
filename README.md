@@ -13,6 +13,8 @@ variable Testdaten, Testserien für API v2/v3 und mehrere fachliche Antworten im
 Vorgang. Unfertige Vorbereitungen werden geschützt gesichert. Vollständige Vergleiche
 mit Feldbedingungen und eine gemeinsame Testsammlung vereinfachen wiederholte Prüfungen.
 Konkrete Unterschiede bleiben mit dem Prüfverlauf gespeichert.
+API v2 unterstützt zusätzlich eine optionale Absenderreferenz in den Metadaten,
+der Versandbestätigung und gespeicherten Testfällen.
 Einzelheiten stehen in den [Versionshinweisen](RELEASE_NOTES.md).
 
 - Einreichungen und Antworten über API v2/v3 senden, empfangen und prüfen.

@@ -103,21 +103,55 @@ und signierte Update-Abnahme: [RELEASING.md](RELEASING.md#update-signierung-einm
 
 ## Bekannte Abhängigkeitsbefunde
 
-Stand des npm-Abgleichs: 14. November 2026. `npm audit` meldet für den aktuellen
-Lockfile einschließlich der Entwicklungs- und Abdeckungswerkzeuge keine bekannten
-npm-Schwachstellen. Andere Abhängigkeitsbewertungen wurden am 2. November 2026
-vorgenommen. Lockfiles und Actions-Versionen sind festgelegt.
-Vor Releases npm, Maven und Rust einschließlich plattformspezifischer Pfade erneut
-gegen Sicherheitsmeldungen prüfen. JDK und WebView2 separat aktuell halten.
+Stand des Abgleichs: 11. Dezember 2026. `npm audit --omit=dev` meldet für den
+aktuellen Lockfile keine bekannten npm-Schwachstellen in Laufzeitabhängigkeiten.
+Die Entwicklungsabhängigkeit `cross-spawn` wurde gezielt von 7.0.6 auf 7.1.1
+aktualisiert. Damit entfallen die npm-Befunde `GHSA-ghv9-86vm-4v8m`,
+`GHSA-m6qr-m48x-3xhh` und `GHSA-w3gc-668g-rf8f` zur Windows-Befehlsausführung.
+Der vollständige npm-Abgleich meldet zwölf niedrige Befunde und keine mittleren,
+hohen oder kritischen Befunde. Sie betreffen `minimatch`
+([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)) und
+davon abhängige Entwicklungswerkzeuge. Eine ausnutzbare Eingabe im konkreten
+Buildablauf ist damit nicht belegt.
+
+34 Paket-/Versionspaare aus den frisch gebauten Maven-Laufzeitarchiven wurden
+gegen OSV abgeglichen, einschließlich SDK 3.6.1/4.0.1. Es gab keine Treffer.
+Alle 521 Registry-Paare des Rust-Lockfiles wurden ebenfalls abgeglichen und
+anschließend die Windows- und Linux-Zielbäume mit normalen und Build-Abhängigkeiten
+aufgelöst. Das ist ein Meldungsabgleich mit statischer Anwendbarkeitsprüfung,
+kein vollständiger Sicherheitsscan oder Nachweis nativer Windows-Ausführung.
+Lockfiles und Actions-Versionen bleiben festgelegt. JDK, WebView2, Maven-Buildplugins
+und die gebündelte ClamAV-Engine sind durch diesen Paketabgleich nicht bewertet.
 
 - Die bisherigen Werkzeugbefunde `GHSA-g3hv-75wg-m249` für `minimatch 10.2.6`
   und `GHSA-3g3m-2fjr-6pw4` für `glob 13.0.6` sind im aktuellen Werkzeugbaum
   durch die festgelegten Versionen `minimatch 11.0.8` und `glob 14.0.6` behoben.
   Die vollständige CI einschließlich Abdeckungswerkzeugen bestand mit diesen
   Versionen. Der npm-Abgleich bewertet weder Maven- noch Rust-Abhängigkeiten.
-- `GHSA-qwgh-2vcv-g2f7` betrifft laut OSV `block-buffer 0.10.4` im Tauri-Buildbaum,
-  nicht im Windows-Laufzeitbaum. Die konkret betroffene `ReadBuffer`-Implementierung
-  ist in dieser Version nicht enthalten. Den weit gefassten Versionsbereich bei Updates erneut prüfen.
+- `serde_json` wurde nach Freigabe gezielt von 1.0.154 auf 1.0.157 aktualisiert.
+  [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)
+  betrifft das Einlesen manipulierter JSON-Daten mit aktiver `raw_value`-Funktion,
+  die Tauri auch unter Windows einschaltet. Die öffentliche Zustellpunkt-Sicherung
+  wird vor ihrer fachlichen Validierung in JSON-Werte eingelesen. Eine Größen-
+  oder nachgeschaltete Tiefenprüfung schließt diesen Parserfehler nicht aus.
+  Eine begrenzte Regression am echten Sicherungsmodell weist verschachtelte
+  RawValue-Marker mit der alten Version nach und lehnt sie mit 1.0.157 ab.
+  Die Testkonfiguration aktiviert dafür dieselbe Parserfunktion wie das Produkt.
+  Die gezielte OSV-Abfrage für 1.0.157 lieferte keine Meldung. Die native
+  Windows-Kompilierung und installierte Abnahme des neuen Stands bleiben erforderlich.
+- `url 2.5.8` hat ein Versionsmatch zu
+  [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html).
+  Die Meldung setzt Origin-Auswertung verschachtelter `blob:`-URLs voraus.
+  In den Produktquellen und 16 aufgelösten Consumerquellen wurde kein Aufruf
+  von `Url::origin()` oder `url::quirks::origin()` gefunden. Ein erreichbarer
+  Windows-Angriffspfad ist damit nicht belegt. Bei Updates erneut prüfen.
+- Die [Cookie-Meldung](https://github.com/rwf2/cookie-rs/security/advisories/GHSA-8wcq-xq25-7fhm)
+  für 0.18.2 schließt Windows ausdrücklich aus. Der Hinweis zu `rustix 1.1.5`
+  betrifft Unix-Attribute und erscheint nicht im aufgelösten Windows-Zielbaum.
+  `chrono` ist auf beiden geprüften Zielen inaktiv.
+- Der aktuelle OSV-Bereich für `GHSA-qwgh-2vcv-g2f7` umfasst
+  `block-buffer >=0.11.0,<0.12.1`. Die verwendete Version 0.10.4 hat kein Match mehr.
 - Linux-RustSec-Hinweise für `glib`, `proc-macro-error`, `zbus_names`, `zvariant` und
   `zvariant_derive` bleiben offen. Diese Pakete werden im Windows-Build nicht verwendet.
-  Linux wird derzeit nicht unterstützt.
+  Linux wird derzeit nicht unterstützt. Diese Einordnung wurde anhand der
+  aufgelösten Zielbäume erneuert und ersetzt keinen Windows-Lauf.

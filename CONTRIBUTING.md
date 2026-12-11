@@ -68,9 +68,12 @@ node scripts/export-wiki.mjs <neues-Wikiverzeichnis>
 ```
 
 Die Bildaufnahme benötigt einen laufenden Entwicklungsserver und fiktive Daten.
-Bilder vor Übernahme prüfen. Den Webexport in `FBForge/fbforge` unter
-`nginx/connect/hilfe/0.4/` importieren und dort `python3 scripts/brand-guide.py`
-ausführen. Generierte Kapitel nicht unabhängig bearbeiten. Ältere veröffentlichte
+Bilder vor Übernahme prüfen. Den Webexport in `FBForge/fbforge` mit
+`python3 scripts/import-connect-guide.py <Webverzeichnis> --source-commit <vollständiger-App-SHA>`
+übernehmen. Das lokale Werkzeug verwendet vorhandenes Pillow mit WebP-Unterstützung,
+prüft pixelgleiche Websitebilder und übernimmt die Seitengestaltung. Nicht
+committete Quelländerungen dort mit `--source-dirty` kennzeichnen. PNG-Quellen
+bleiben in diesem Repository. Generierte Kapitel nicht unabhängig bearbeiten. Ältere veröffentlichte
 Anleitungen erhalten. Änderungen mit `node --experimental-strip-types --test tests/documentation.test.js` prüfen.
 
 ## CI
