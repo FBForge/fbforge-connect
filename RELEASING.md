@@ -6,13 +6,24 @@ die ursprünglich für 0.2.1 vorgesehenen Korrekturen. Der
 und verbleibende Prüfgrenzen. Der folgende Ablauf gilt für künftige Releases.
 Ein erfolgreicher Branch-Test ersetzt keine Freigabe des endgültigen Main-Pakets.
 
-Auf `release/0.4.0` ist die nächste Version noch unveröffentlicht. Browser-Fixtures
+Der lokale Reparatur- und Teststand für 0.4.0 ist in
+[docs/plans/RELEASE_0.4.0_STABILIZATION.md](docs/plans/RELEASE_0.4.0_STABILIZATION.md) beschrieben.
+
+Die nächste Version 0.4.0 ist noch unveröffentlicht. Der ausgewählte Kandidat
+enthält die SenderReference-Erweiterung für API v2 und die Korrekturen der
+Beispielerzeugung. Browser-Fixtures
 prüfen die neuen Integrationstests mit fiktiven Daten. Vor der Freigabe müssen
 dieselben Abläufe am Windows-Kandidaten mit echten TEST-Zugängen abgenommen werden.
 Dabei auch eine v2/v3-Testserie nach einem Neustart öffnen, gespeicherte Abweichungen
 wiederfinden und mehrere unterschiedliche Antworten nach der Annahme im selben
 Vorgang nachweisen. Prozessnachrichten bleiben v3 vorbehalten. Alle Serienstarts
 und Schreibaktionen müssen weiterhin ausdrücklich erfolgen.
+
+Im installierten v2-Durchlauf eine fiktive Absenderreferenz eintragen, ihren Wert
+in der Versandbestätigung prüfen und aus den empfangenen, entschlüsselten
+`metadata.json` wieder auslesen. Beide gemeldeten JSON-Schemata für die
+Beispielerzeugung erneut mit vorhandener Schemafreigabe prüfen. Lokale
+Generator- und Browserregressionen ersetzen diese Windows-Abnahme nicht.
 
 Der Upgrade-Test darf für die veröffentlichte 0.3.0 auf das dauerhaft gespeicherte
 Release-Paket zurückgreifen, wenn dessen Actions-Kopie abgelaufen oder gelöscht
@@ -66,6 +77,13 @@ Getrennte Läufe helfen, Plattformstörungen von der Client-Abnahme zu untersche
 Unabhängige Funktionsgruppen werden auch nach einem Fehler weiter geprüft.
 Der Abschlussbericht nennt bestandene und fehlgeschlagene Gruppen. Bereits ein
 Fehler lässt den Gesamtlauf scheitern. Ungewisse Schreibversuche werden nicht wiederholt.
+
+Nur ein vollständiger Lauf mit lokalem Scanner und einem validierten Installer aus
+dem exakt gleichen Commit erzeugt das Artefakt `windows-live-acceptance`.
+Es enthält ausschließlich Commit, Laufkennungen, Installer-Prüfsumme und Prüfumfang.
+Schlüssel, Profile, Nachrichten und Zugangsdaten werden nicht hochgeladen.
+Begrenzte Diagnosemodi und Läufe mit abweichendem Testtreiber bleiben möglich,
+erzeugen aber keine Signierfreigabe. Die Nachweise werden 14 Tage aufbewahrt.
 
 Mit `online_scanner=true` beginnt die Oberfläche ohne installierte Scanner-Komponente.
 Die Abnahme prüft Online-Einrichtung, ausdrücklichen Abbruch und erneuten Versuch.
@@ -185,7 +203,12 @@ Privaten Schlüssel und Passwort nie in Git, Transkripte oder Artefakte überneh
    als nicht abgelaufene Artefakte vorliegen. Bei geänderter SHA oder abgelaufenen
    Artefakten neu validieren. Für den Upgrade-Test einen erfolgreichen Signierlauf
    mit verfügbarem veröffentlichtem Vorgängerpaket angeben.
-2. `Sign Windows candidate` auf Main mit genau dieser `validation_run` starten.
+2. Die vollständige `Real TEST exchange acceptance` für denselben SHA und diese
+   `validation_run` erfolgreich abschließen. `local_scanner=true` und alle
+   Umfangsbeschränkungen ausgeschaltet lassen. Der Lauf muss ein verfügbares
+   `windows-live-acceptance`-Artefakt enthalten.
+   `Sign Windows candidate` auf Main mit genau dieser `validation_run` und der
+   zugehörigen Live-Lauf-ID als `acceptance_run` starten.
    Interaktiven Runner bereitstellen und `windows-signing` freigeben.
 3. Den gesamten Lauf einschließlich `verify-package` abwarten. Geprüft werden App,
    Deinstallationsprogramm, Setup, Zeitstempel, Installation und Upgrade.
@@ -251,8 +274,11 @@ endgültigen signierten Pakets.
 ## Anleitung, Website und Aufräumen
 
 Exporte nach [CONTRIBUTING.md](CONTRIBUTING.md#anleitung-pflegen) erzeugen. Die
-[0.3-Anleitung](https://fbforge.de/connect/hilfe/0.3/start) ist auf Website-Main
-veröffentlicht. Die Kennzeichnung als Vorbereitung ist seit dem Software-Release entfernt.
+[0.3-Anleitung](https://fbforge.de/connect/hilfe/0.3/start) liegt auf Website-Main.
+Bei der HTTP-Prüfung am 11. Dezember 2026 lieferten jedoch sowohl `/connect`
+als auch die bekannten 0.3-/0.4-Hilfeeinstiege HTTP 404. Die Startseite antwortete
+mit HTTP 200. Vor Veröffentlichung die öffentliche Auslieferung der Produktseite,
+des Hilfeeinstiegs und aller versionsgebundenen App-Links erneut prüfen.
 Die 0.4-Anleitung wird aus diesem Branch exportiert. Vor Freigabe von 0.4.0
 unter `/connect/hilfe/0.4` im Website-Repository bereitstellen und alle Kapitel
 einschließlich `tests` prüfen. Bis dahin bleibt die öffentliche 0.3-Anleitung

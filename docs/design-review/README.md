@@ -2,6 +2,29 @@
 
 ## 0.4.0 in Vorbereitung
 
+### Lokale Stabilisierung – 9. Dezember 2026
+
+Der Reparaturbranch `fix/release-0.4.0-stabilization` baut auf `d29ad6e` auf.
+Ein echter Engine-Snapshot reproduzierte vor dem Fix `vault_invalid` im
+Rust-Journal. Die zusätzlichen Diagnosefelder werden jetzt begrenzt akzeptiert.
+Ein Regressionstest mit dem tatsächlichen SDK reproduzierte außerdem
+`uncertain / readback:senderAccessRestricted`: Die API lässt die vollständig
+geleerte, deaktivierte Beschränkung weg. Genau diese Darstellung wird nun als
+gleichwertig bestätigt; aktivierte Beschränkungen und erhaltene Absender nicht.
+
+Der vollständige lokale Maven-Build besteht mit 316 Tests, die Rust-Verträge
+mit 149 Tests. Die 13 vorhandenen Browserregressionen für Destination-Verwaltung
+und Sicherungen sowie der Produktionsbuild und die Bundleprüfung bestehen.
+Die Java/Rust-Vertragsprüfung verwendet tatsächlich serialisierte
+Engine-Ergebnisse; auf Windows prüft sie zusätzlich DPAPI. Ein statischer Review
+der neuen Release-Nachweisbindung fand eine fehlende Artefaktbindung, die mit
+Validierungsversuch, Artefakt-ID und Prüfsumme ergänzt und gezielt getestet wurde.
+
+Die neue Windows-/DPAPI-Abnahme, alle 16 installierten Live-Gruppen und die
+Signierung dieses Reparaturstands sind noch offen. Frühere erfolgreiche Läufe
+sind keine Freigabe für diese Änderungen. Ablauf und aufbewahrte Nachweise stehen
+in [RELEASE_0.4.0_STABILIZATION.md](../plans/RELEASE_0.4.0_STABILIZATION.md).
+
 ### Geführte Testvorbereitung – 14. November 2026
 
 Die Vorbereitung führt jetzt durch „Verbindung“, „Testdaten“ und „Prüfen und

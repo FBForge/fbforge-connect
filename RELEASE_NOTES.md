@@ -2,6 +2,26 @@
 
 ## 0.4.0 (unveröffentlicht)
 
+- Bei Einreichungen über API v2 mit SDK 3.x eine optionale Absenderreferenz
+  (SenderReference) mitgeben. Die Versandbestätigung zeigt den Wert an und
+  gespeicherte Testfälle behalten ihn. Testfälle mit Absenderreferenz benötigen
+  API v2.
+- Fiktive Beispieldaten für Schemafelder mit Telefon-, IBAN- und BIC-Vorgaben
+  erzeugen. Falls für ein Schema kein vollständiger Entwurf möglich ist, zeigt
+  der Beispieldialog den passenden Hinweis. Bisherige Fachdaten und eine
+  ausgewählte Datei bleiben bei Fehler oder Abbruch erhalten.
+
+- Destination-Änderungen wieder mit geschützter Vorschau und Historie vorbereiten.
+  Das Entfernen einer Absenderbeschränkung zusammen mit Callback und Kontaktkopien
+  korrekt bestätigen, wenn die API leere Einstellungen weglässt. Ungewisse
+  Schreibversuche werden weiterhin nicht automatisch wiederholt.
+
+- Sicherheitsupdate der Bouncy-Castle-Kryptografiebibliotheken beider SDK-Adapter auf 1.87.
+
+- FIT-Connect Java-SDK für API v2 auf 3.6.1 und für API v3 auf 4.0.1 aktualisiert. Die Diagnose zeigt die jeweils mitgelieferte SDK-Version an.
+
+- Sicherheitsupdate für den optionalen lokalen Scanner auf ClamAV 1.5.5. Das Setup ersetzt eine bereits installierte Scan-Engine und behält neuere, verifizierte Virensignaturen.
+
 - Profile der anderen API ausdrücklich für Tests übernehmen, die Nachrichtenauswahl unter der Antwortoption anzeigen und aktive Tests mit gespeichertem Fortschritt schließen.
 - Destinations in Gruppen auswählen und direkt aus der Übersicht sichern. Sicherungsdateien anhand von Name, ID und Aufnahmezeit erkennen. Verwaltungsrechte erst anhand tatsächlicher Berechtigungsnachweise beurteilen. Routing, Absenderfreigaben, Kontaktkopien und Callback in der Bearbeitung anbieten. Die dokumentierten Antwortkanäle je Leistung konfigurieren, ohne andere Kanäle beim Ändern der FIT-Connect-Schemata zu verlieren.
 - Generierte Antwortschemas und Entwürfe im geschützten Profil aufbewahren und über ihre URI automatisch lokal verwenden. Import und Export bleiben möglich. Vorhandene Definitionen nur nach Bestätigung ersetzen.
