@@ -18,14 +18,14 @@ if (
 const chapters = helpTopics.map((topic) => `- [${topic.title}](0.4-${topic.id})`);
 await writeFile(
   join(directory, 'Home.md'),
-  '# FBForge Connect · Anleitung\n\n- [Version 0.1](Version-0.1)\n- [Version 0.2](https://fbforge.de/connect/hilfe/0.2/start)\n- [Version 0.3](https://fbforge.de/connect/hilfe/0.3/start)\n- [Version 0.4 mit aktuellen Bildern und Beispielen](Version-0.4)\n\n[Projektseite](https://fbforge.de/connect)\n',
+  '# FBForge Connect · Anleitung\n\n- [Version 0.1](Version-0.1)\n- [Version 0.2](Version-0.2) · [Website](https://fbforge.de/connect/hilfe/0.2/start)\n- [Version 0.3](Version-0.3) · [Website](https://fbforge.de/connect/hilfe/0.3/start)\n- [Version 0.4 mit aktuellen Bildern und Beispielen](Version-0.4)\n\n[Projektseite](https://fbforge.de/connect)\n',
 );
 await writeFile(
   join(directory, 'Version-0.4.md'),
   [
     '# Anleitung für 0.4',
     '',
-    'Anleitung für Version 0.4.0. Ältere Anleitungen: [0.3](https://fbforge.de/connect/hilfe/0.3/start), [0.2](https://fbforge.de/connect/hilfe/0.2/start) und [0.1](Version-0.1).',
+    'Anleitung für Version 0.4.0. Ältere Anleitungen: [0.3](Version-0.3) · [Website](https://fbforge.de/connect/hilfe/0.3/start), [0.2](Version-0.2) · [Website](https://fbforge.de/connect/hilfe/0.2/start) und [0.1](Version-0.1).',
     '',
     ...chapters,
     '',
@@ -44,8 +44,8 @@ await writeFile(
     '',
     ...chapters,
     '',
-    '[Anleitung für 0.3](https://fbforge.de/connect/hilfe/0.3/start)',
-    '[Anleitung für 0.2](https://fbforge.de/connect/hilfe/0.2/start)',
+    '[Anleitung für 0.3](Version-0.3) · [Website](https://fbforge.de/connect/hilfe/0.3/start)',
+    '[Anleitung für 0.2](Version-0.2) · [Website](https://fbforge.de/connect/hilfe/0.2/start)',
     '[Anleitung für 0.1](Version-0.1)',
     '',
   ].join('\n'),

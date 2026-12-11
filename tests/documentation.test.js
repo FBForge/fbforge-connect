@@ -65,11 +65,14 @@ test('wiki guide exports the same steps, examples and images into versioned chap
     const index = await readFile(join(destination, 'Version-0.4.md'), 'utf8');
     const sidebar = await readFile(join(destination, '_Sidebar.md'), 'utf8');
     const home = await readFile(join(destination, 'Home.md'), 'utf8');
-    for (const page of [home, sidebar, index])
+    for (const page of [home, sidebar, index]) {
+      for (const version of ['0.2', '0.3'])
+        assert.ok(page.includes(`](Version-${version})`), `missing direct wiki link for ${version}`);
       assert.ok(
         page.includes('https://fbforge.de/connect/hilfe/0.2/start'),
         'the previous stable guide must stay reachable alongside the 0.4 guide',
       );
+    }
     for (const topic of helpTopics) {
       assert.ok(index.includes(`](0.4-${topic.id})`));
       assert.ok(sidebar.includes(`](0.4-${topic.id})`));
