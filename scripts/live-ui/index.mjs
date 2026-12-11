@@ -103,9 +103,9 @@ export async function exerciseDesktopUI(fixture) {
             await auditScreen(page);
             stage = 'transferred_pdf_preview';
             await previewPdf(page);
-            stage = 'submission_download';
-            await downloadMessage(desktop, fixture, message);
           }
+          stage = `${api}_submission_download`;
+          await downloadMessage(desktop, fixture, message);
           stage = `${api}_reply_accept_event_log`;
           await replyAndAccept(desktop, fixture, message, api === 'v2');
           stage = `${api}_sender_restore_reply_receive`;

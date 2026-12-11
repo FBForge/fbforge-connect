@@ -157,6 +157,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - working-directory: engine
         run: .\mvnw.cmd --batch-mode -DskipTests package
+      - working-directory: engine
+        run: .\mvnw.cmd --batch-mode -pl host -am -Dtest=DestinationJournalContractTest -Dsurefire.failIfNoSpecifiedTests=false test
+      - name: Verify Java destination IPC against the native journal
+        run: cargo +1.99.0 run --manifest-path desktop/native-contracts/Cargo.toml --locked --example destination-journal-contract -- engine/host/target/destination-journal-contract.json
       - run: npm run stage:engine
       - run: npm run build:frontend
       - run: node scripts/coverage-native.mjs desktop

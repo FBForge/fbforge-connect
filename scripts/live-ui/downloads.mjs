@@ -119,6 +119,13 @@ export async function verifyDownload(folder, message, reply = false) {
     );
     check(JSON.parse(await readFile(data, 'utf8')), 'live_ui_export_data_invalid');
     if (!reply) {
+      if (message.senderReference) {
+        const metadata = JSON.parse(await readFile(join(directory, 'metadata.json'), 'utf8'));
+        check(
+          metadata.additionalReferenceInfo?.senderReference === message.senderReference,
+          'live_ui_export_sender_reference_changed',
+        );
+      }
       check((await readFile(data, 'utf8')) === message.text, 'live_ui_export_data_changed');
       const attachment = parts.find((name) => name.endsWith('-ui-test-attachment.txt'));
       check(
