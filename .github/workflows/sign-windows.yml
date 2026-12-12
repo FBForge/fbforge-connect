@@ -154,7 +154,7 @@ jobs:
       - name: Retain independently checked signed setup
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-alpha-signed-setup
+          name: windows-verified-signed-setup
           path: |
             ${{ env.SIGNED_CANDIDATE }}/*-setup.exe
             ${{ env.SIGNED_CANDIDATE }}/build-info.json
@@ -172,7 +172,7 @@ jobs:
       - name: Retain independently checked signed offline setup
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-alpha-signed-offline-setup
+          name: windows-verified-signed-offline-setup
           path: |
             ${{ env.SIGNED_OFFLINE_CANDIDATE }}/*-setup.exe
             ${{ env.SIGNED_OFFLINE_CANDIDATE }}/build-info.json

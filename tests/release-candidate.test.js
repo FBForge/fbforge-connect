@@ -106,6 +106,28 @@ def api(path):
     return run
 c.api, c.gh = api, lambda *args: blob
 assert c.download_candidate(run_id)[2] == manifest
+
+# Support current and historical verified artifact names.
+original_name = artifact['name']
+for name, offline in [
+    ('windows-alpha-signed-setup', False),
+    ('windows-verified-signed-setup', False),
+    ('windows-alpha-signed-offline-setup', True),
+    ('windows-verified-signed-offline-setup', True),
+]:
+    artifact['name'] = name
+    assert c.download_candidate(run_id, offline=offline)[2] == manifest
+    rejected(lambda: c.download_candidate(run_id, offline=not offline),
+             'candidate_artifact_missing')
+artifact['name'] = original_name
+
+# Reject ambiguous artifact selection.
+c.api = lambda path: dict(total_count=2, artifacts=[
+    artifact, dict(artifact, name='windows-verified-signed-setup')
+]) if '/artifacts?' in path else api(path)
+rejected(lambda: c.download_candidate(run_id), 'candidate_artifact_missing')
+c.api = api
+
 previous_api = c.api
 c.api = lambda path: release_validation if path.endswith('/100') else previous_api(path)
 assert c.download_candidate(run_id)[2] == manifest
