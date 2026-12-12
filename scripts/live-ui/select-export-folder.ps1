@@ -1,18 +1,18 @@
 ﻿[CmdletBinding()]
-param([Parameter(Mandatory)][int]$ApplicationId, [Parameter(Mandatory)][string]$Folder, [switch]$Cancel, [switch]$SchemaReview, [switch]$AttachmentReview, [switch]$ScannerReview, [switch]$ScannerUpdate, [switch]$ScannerInstall, [switch]$SaveFile, [string]$FileName, [string]$DialogTitle = 'Datei speichern')
+param([Parameter(Mandatory)][int]$ApplicationId, [Parameter(Mandatory)][string]$Folder, [switch]$Cancel, [switch]$AttachmentReview, [switch]$ScannerReview, [switch]$ScannerUpdate, [switch]$ScannerInstall, [switch]$SaveFile, [switch]$OpenFile, [string]$FileName, [string]$DialogTitle = 'Datei speichern')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 trap {
     $code = $_.Exception.Message
     if ($code -notmatch '^ui_[a-z_]+$') { $code = 'ui_folder_driver_failed' }
     Write-Output $code
-    if ($code -eq 'ui_export_warning_missing') {
+    if ($code -eq 'ui_export_folder_dialog_missing') {
         $pidCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $ApplicationId)
         $windowCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
         $both = [System.Windows.Automation.AndCondition]::new($pidCondition, $windowCondition)
         $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $both)
         Write-Output ('ui_folder_diagnostic owned_windows=' + $windows.Count)
-        $expected = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, 'Nachrichten herunterladen')
+        $expected = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, 'Zielordner für Nachrichten')
         $found = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $expected)
         Write-Output ('ui_folder_diagnostic expected_title_nodes=' + $found.Count)
     }
@@ -61,10 +61,16 @@ function Find-Dialog([string]$Title) {
     # Owned native modal dialogs can be descendants of the main window in UIA.
     return [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
-function Invoke-Button($Root, [string]$Name) {
-    $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $Name)
-    $button = $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-    if (-not $button -or $button.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { throw 'ui_folder_button_missing' }
+function Invoke-Button($Root, [string[]]$Names) {
+    $button = Wait-Ui {
+        foreach ($name in $Names) {
+            $label = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+            $type = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+            $condition = [System.Windows.Automation.AndCondition]::new($label, $type)
+            $candidate = $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($candidate -and $candidate.Current.IsEnabled -and -not $candidate.Current.IsOffscreen) { return $candidate }
+        }
+    } 'ui_folder_button_missing'
     $button.SetFocus()
     $pattern = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
     $pattern.Invoke()
@@ -90,9 +96,9 @@ function Test-DownloadsDirectory([string]$Actual, [string]$Expected, [string]$Kn
     if ($Actual.TrimEnd('\').Equals($Expected.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) { return $true }
     return (-not [string]::IsNullOrWhiteSpace($KnownFolderLabel) -and $Actual.Equals($KnownFolderLabel, [StringComparison]::OrdinalIgnoreCase))
 }
-if ($SaveFile) {
+if ($SaveFile -or $OpenFile) {
     if (-not $FileName -or [IO.Path]::GetFileName($FileName) -ne $FileName -or $FileName -match '[\\/:]') { throw 'ui_file_name_denied' }
-    if ($DialogTitle -notin @('Datei speichern', 'Geschütztes Profil sichern')) { throw 'ui_file_title_denied' }
+    if ($DialogTitle -notin @('Datei speichern', 'Geschütztes Profil sichern', 'Zustellpunkt-Sicherung exportieren', 'Zustellpunkt-Sicherung importieren')) { throw 'ui_file_title_denied' }
     $dialog = Wait-Ui { Find-Dialog $DialogTitle } 'ui_file_dialog_missing'
     $handle = [IntPtr]$dialog.Current.NativeWindowHandle
     $null = [ExportWindowFocus]::SetForegroundWindow($handle)
@@ -137,13 +143,14 @@ if ($SaveFile) {
             $downloads = $folders.Namespace('shell:Downloads')
             if ($downloads) { $expected = $downloads.Self.Path; $label = $downloads.Title }
         } finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($folders) }
-        if (-not (Test-DownloadsDirectory $initial $expected $label)) {
+        if ($SaveFile -and -not (Test-DownloadsDirectory $initial $expected $label)) {
             Write-Output ('ui_file_diagnostic address_is_absolute=' + [IO.Path]::IsPathRooted($initial).ToString().ToLowerInvariant())
             Write-Output ('ui_file_diagnostic known_folder_available=' + (-not [string]::IsNullOrWhiteSpace($label)).ToString().ToLowerInvariant())
             throw 'ui_file_download_default_missing'
         }
         $edit = $nameEdit
         $destination = Join-Path $target $FileName
+        if ($OpenFile -and -not (Test-Path -LiteralPath $destination -PathType Leaf)) { throw 'ui_file_input_missing' }
         $edit.SetFocus()
         $editRuntime = $edit.GetRuntimeId() -join ','
         $null = Wait-Ui { ([System.Windows.Automation.AutomationElement]::FocusedElement.GetRuntimeId() -join ',') -eq $editRuntime } 'ui_file_name_focus_missing'
@@ -163,7 +170,7 @@ if ($SaveFile) {
         $shell.SendKeys('{TAB}')
         Start-Sleep -Milliseconds 200
         $button = Wait-Ui {
-            foreach ($name in @('Save', 'Speichern')) {
+            foreach ($name in $(if ($OpenFile) { @('Open', 'Öffnen') } else { @('Save', 'Speichern') })) {
                 $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $name)
                 $element = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
                 if ($element -and $element.Current.IsEnabled) { return $element }
@@ -172,7 +179,7 @@ if ($SaveFile) {
         $button.SetFocus()
         $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         $null = Wait-Ui { -not (Find-Dialog $DialogTitle) } 'ui_file_save_not_closed'
-        Write-Output 'Native file save confirmed with Downloads default and owned output path'
+        if ($OpenFile) { Write-Output 'Native file open confirmed with owned input path' } else { Write-Output 'Native file save confirmed with Downloads default and owned output path' }
         exit 0
     } finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
 }
@@ -200,16 +207,13 @@ if ($AttachmentReview -or $ScannerReview) {
     Write-Output 'Native scanner-review confirmation handled'
     exit 0
 }
-if ($SchemaReview) {
-    $notice = Wait-Ui { Find-Dialog 'Trotz Schemaabweichungen annehmen?' } 'ui_schema_warning_missing'
-    Invoke-Button $notice $(if ($Cancel) { 'Abbrechen' } else { 'Trotz Abweichungen annehmen' })
-    Write-Output 'Native schema-review confirmation handled'
+$dialog = Wait-Ui { Find-Dialog 'Zielordner für Nachrichten' } 'ui_export_folder_dialog_missing'
+if ($Cancel) {
+    Invoke-Button $dialog @('Cancel', 'Abbrechen')
+    $null = Wait-Ui { -not (Find-Dialog 'Zielordner für Nachrichten') } 'ui_folder_cancel_not_closed'
+    Write-Output 'Native folder selection cancelled'
     exit 0
 }
-$notice = Wait-Ui { Find-Dialog 'Nachrichten herunterladen' } 'ui_export_warning_missing'
-Invoke-Button $notice $(if ($Cancel) { 'Abbrechen' } else { 'Zielordner wählen' })
-if ($Cancel) { Write-Output 'Native plaintext-export warning cancelled'; exit 0 }
-$dialog = Wait-Ui { Find-Dialog 'Zielordner für Nachrichten' } 'ui_export_folder_dialog_missing'
 $handle = [IntPtr]$dialog.Current.NativeWindowHandle
 $null = [ExportWindowFocus]::SetForegroundWindow($handle)
 $null = Wait-Ui { [ExportWindowFocus]::GetForegroundWindow() -eq $handle } 'ui_folder_focus_missing'
@@ -240,5 +244,6 @@ try {
     } 'ui_folder_select_missing'
     $button.SetFocus()
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Write-Output 'Native plaintext-export warning and owned folder selection confirmed'
+    $null = Wait-Ui { -not (Find-Dialog 'Zielordner für Nachrichten') } 'ui_folder_select_not_closed'
+    Write-Output 'Native owned folder selection confirmed'
 } finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }

@@ -139,9 +139,16 @@ jobs:
         run: |
           cargo +1.99.0 fmt --manifest-path desktop/Cargo.toml --all -- --check
           cargo +1.99.0 fmt --manifest-path desktop/native-contracts/Cargo.toml --all -- --check
+      - name: Test isolated native protocol and protected profile storage
+        run: |
+          cargo +1.99.0 test --manifest-path desktop/native-contracts/Cargo.toml --locked
+          cargo +1.99.0 test --manifest-path desktop/native-contracts/Cargo.toml --locked --example profile-checkpoint
+          cargo +1.99.0 test --manifest-path desktop/native-contracts/Cargo.toml --locked --example coverage-source
       - name: Build and test both SDK adapters and the host
         working-directory: engine
         run: .\mvnw.cmd --batch-mode verify
+      - name: Verify actual Java destination snapshots in the Rust journal and Windows DPAPI
+        run: cargo +1.99.0 run --manifest-path desktop/native-contracts/Cargo.toml --locked --example destination-journal-contract -- engine/host/target/destination-journal-contract.json
       - name: Test frontend contracts
         run: npm test
       - name: Stage Java runtime and packaged adapters
@@ -158,11 +165,6 @@ jobs:
         run: node scripts/fetch-public-schemas.mjs
       - name: Test application workflows in browser
         run: npm run test:ui
-      - name: Test isolated native protocol and protected profile storage
-        run: |
-          cargo +1.99.0 test --manifest-path desktop/native-contracts/Cargo.toml --locked
-          cargo +1.99.0 test --manifest-path desktop/native-contracts/Cargo.toml --locked --example profile-checkpoint
-          cargo +1.99.0 test --manifest-path desktop/native-contracts/Cargo.toml --locked --example coverage-source
       - name: Install pinned native coverage tool
         run: cargo +1.99.0 install cargo-llvm-cov --version 0.9.1 --locked
       - name: Measure the full native Windows command layer
@@ -278,6 +280,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-alpha-unsigned-setup
+          retention-days: 14
           path: |
             desktop/target/release/bundle/nsis/*-setup.exe
             desktop/target/release/bundle/nsis/SHA256SUMS.txt
@@ -309,6 +312,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-alpha-unsigned-offline-setup
+          retention-days: 14
           path: |
             desktop/target/release/bundle/nsis/*-setup.exe
             desktop/target/release/bundle/nsis/SHA256SUMS.txt

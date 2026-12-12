@@ -306,6 +306,10 @@ final class SessionManager implements AutoCloseable {
         return state.destinationsFlow.generatedKeys(version, id, command);
     }
 
+    Data<?> exportDestinationItem(ApiVersion version, String id, String destination, int offset) {
+        return state.contentFlow.exportDestinationItem(version, id, destination, offset);
+    }
+
     Data<?> exportSessionItem(ApiVersion version, String id, int offset) {
         return state.contentFlow.exportSessionItem(version, id, offset);
     }

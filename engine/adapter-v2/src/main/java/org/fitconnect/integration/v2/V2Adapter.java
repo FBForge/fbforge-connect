@@ -23,7 +23,7 @@ public final class V2Adapter implements SdkAdapter {
                         && dependencyClass().getClassLoader() == getClass().getClassLoader();
         return new ProbeResult(
                 "v2",
-                "3.5.2",
+                "3.6.1",
                 IntegrationEnvironment.current().name(),
                 SenderClient.class.getName(),
                 isolated);
@@ -38,7 +38,7 @@ public final class V2Adapter implements SdkAdapter {
             String clientSecret,
             TokenExchange transport,
             ResourceExchange resources) {
-        // SDK 3.5.2 joins form parameters without encoding. Escape at this pinned adapter boundary.
+        // SDK 3.6.1 joins form parameters without encoding. Escape at this pinned adapter boundary.
         var http = new OAuthTransport(transport, resources);
         var provider =
                 new DefaultOAuthApiService(

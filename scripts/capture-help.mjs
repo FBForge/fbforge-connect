@@ -1,10 +1,16 @@
 import { chromium, expect } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { xmlPacket } from '../frontend/test-fixtures/xml-message-schema.js';
-import demoPack from '../frontend/src/examples/integration.fctest.json' with { type: 'json' };
-import { openBatch, id as batchId } from '../frontend/test-fixtures/message-batch.js';
+import { captureReceiptHelp } from './capture-receipt-help.mjs';
+import { captureTestJourney } from './capture-scenario-help.mjs';
+import { captureSdkHelp } from './capture-sdk-help.mjs';
+import { captureDestinationBackups } from './capture-destination-backups.mjs';
+import { captureFollowups } from './capture-followups.mjs';
 
+const scannerManifest = JSON.parse(
+  await readFile(new URL('../desktop/scanner-component.json', import.meta.url), 'utf8'),
+);
 const output = process.argv[2];
 if (!output || process.argv.length !== 3)
   throw new Error('Aufruf: node scripts/capture-help.mjs <neues-Verzeichnis>');
@@ -30,36 +36,14 @@ const capture = async (name, anchor) => {
   captures.add(name);
 };
 try {
+  await captureDestinationBackups({ page, open, button, capture });
+  await captureSdkHelp({ page, open, button, capture });
   await open('test-fixtures/application-view.html?app=1');
   await button('Einstellungen').click();
   await page.getByLabel('Verbindung', { exact: true }).selectOption('manual');
   await page.getByLabel('Proxy-Host', { exact: true }).fill('proxy.example.de');
   await capture('network-settings', page.getByRole('heading', { name: 'Netzwerk und Proxy', exact: true }));
-  await openBatch(page);
-  await page.evaluate((value) => (window.__batchFixture.schemaError = value), batchId(4));
-  await page.getByRole('checkbox', { name: 'Alle auf dieser Seite auswählen', exact: true }).check();
-  await button('Prüfen, speichern und annehmen').click();
-  await page.getByRole('checkbox', { name: 'Annahmen ohne Malwarescan erlauben', exact: true }).check();
-  await button('Zielordner wählen und starten').click();
-  await expect(page.getByText('Gespeichert und angenommen', { exact: true })).toHaveCount(2);
-  await capture('receive-batch');
-  await button('Schließen').click();
-  await openBatch(page, { replies: true });
-  await page.getByRole('checkbox', { name: 'Alle auf dieser Seite auswählen', exact: true }).check();
-  await button('Auswahl herunterladen').click();
-  await button('Zielordner wählen und starten').click();
-  await expect(page.getByText('Gespeichert', { exact: true })).toHaveCount(3);
-  await capture('reply-batch');
-  await button('Schließen').click();
-  await openBatch(page);
-  await button('Öffnen und prüfen').first().click();
-  await button('Alle Dateien herunterladen').click();
-  await expect(page.getByText('3 Dateien gespeichert.', { exact: true })).toBeVisible();
-  await capture('message-download', page.locator('.document-layout'));
-  await button('Annehmen').click();
-  await page.getByRole('radio', { name: 'Ja, alle Dateien vorher speichern', exact: true }).check();
-  await capture('receipt-download');
-  await button('Abbrechen').click();
+  await captureReceiptHelp({ page, button, capture });
   await open('test-fixtures/environments.html');
   await capture('environment-test');
   await page.getByRole('combobox', { name: 'Umgebung', exact: true }).selectOption('STAGE');
@@ -93,13 +77,12 @@ try {
   await capture('appearance');
   await button('System').click();
   await button('Testwerkzeuge').click();
-  await button('Fiktives Testpaket öffnen').click();
   await capture('test-packages');
-  await button('Schema-Vergleich').click();
+  await page.getByRole('tab', { name: 'Schema-Vergleich', exact: true }).click();
   await button('Fiktiven Beispielvergleich öffnen').click();
   await expect(page.locator('.schema-change-list')).toContainText('Jetzt ein Pflichtfeld');
   await capture('schema-comparison');
-  await button('Antwortschemas').click();
+  await page.getByRole('tab', { name: 'Antwortschemas', exact: true }).click();
   await page.getByRole('heading', { name: 'Antwortschema erstellen', exact: true }).waitFor();
   await capture('channel-schemas');
   await capture(
@@ -144,7 +127,7 @@ try {
   await page.locator('#client-secret').fill('synthetic-secret-marker');
   await button('Anmelden').click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await button('Verbunden').click();
+  await page.locator('.connection-button').click();
   await expect(page.locator('.connection-identity')).toContainText('synthetic-client');
   await capture('connection-identity');
   await page.keyboard.press('Escape');
@@ -276,7 +259,9 @@ try {
   await button('Testfall speichern').click();
   await expect(page.locator('#send-library-choice')).toContainText('Fiktive XBau-Anzeige mit Beispieldaten');
   await capture('send-test-cases', page.locator('.save-test-case'));
+  await page.getByText('Gespeicherten Test verwenden', { exact: true }).click();
   await capture('test-case-library', page.locator('.test-case-library'));
+  await page.getByText('Gespeicherten Test verwenden', { exact: true }).click();
   await button('Versand vorbereiten').click();
   const confirmation = page.getByRole('dialog', { name: 'Einreichung an FIT-Connect senden?', exact: true });
   await expect(confirmation.locator('dt:has-text("Antwortangebot") + dd')).toHaveText('Nicht angeboten');
@@ -395,6 +380,7 @@ try {
   await button('Suche und Filter zurücksetzen').click();
   await expect(page.getByRole('list', { name: 'Lokale Vorgänge' }).locator(':scope > li')).toHaveCount(2);
   await button('Fiktiver Antrag auf Testleistung').click();
+  await expect(button('Als Test wiederverwenden')).toBeVisible();
   await capture('cases', page.locator('.case-detail'));
   await page.locator('.case-detail').getByRole('button', { name: 'Ansehen', exact: true }).click();
   await expect(page.locator('.pdf-preview canvas')).toBeVisible();
@@ -425,44 +411,38 @@ try {
         : previous(command, args);
   });
   await button('Testwerkzeuge').click();
-  await button('Testfälle und Abläufe').click();
-  await button('Testabläufe').click();
-  await page.locator('#test-flow-file').setInputFiles({
-    name: 'fiktiv.fctest.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(demoPack)),
-  });
-  await button('Durchlauf starten').click();
-  await capture('test-flows', page.getByRole('heading', { name: 'Wiederholbare Testabläufe', exact: true }));
   await button('Virenscan').click();
   await page.getByRole('combobox', { name: 'Verfahren', exact: true }).selectOption('clamav');
   await capture(
     'malware-scanner',
     page.getByRole('heading', { name: 'Scanner auswählen', exact: true, level: 2 }),
   );
-  await page.evaluate(() => {
-    const previous = window.__TAURI_INTERNALS__.invoke;
-    window.__TAURI_INTERNALS__.invoke = (command, args) =>
-      command === 'local_scanner_status'
-        ? Promise.resolve({
-            installed: true,
-            ready: true,
-            enabled: true,
-            automaticUpdates: false,
-            engineVersion: '1.5.4',
-            databaseVersion: 28168,
-            databaseCreatedAt: 1793255040,
-            databaseAgeDays: 0,
-            lastUpdate: null,
-            updateFailed: false,
-            busy: false,
-            operation: '',
-            error: null,
-            downloadedBytes: 0,
-            downloadTotalBytes: 225774978,
-          })
-        : previous(command, args);
-  });
+  await page.evaluate(
+    ({ version, archiveBytes }) => {
+      const previous = window.__TAURI_INTERNALS__.invoke;
+      window.__TAURI_INTERNALS__.invoke = (command, args) =>
+        command === 'local_scanner_status'
+          ? Promise.resolve({
+              installed: true,
+              ready: true,
+              enabled: true,
+              automaticUpdates: false,
+              engineVersion: version,
+              databaseVersion: 28168,
+              databaseCreatedAt: 1793255040,
+              databaseAgeDays: 0,
+              lastUpdate: null,
+              updateFailed: false,
+              busy: false,
+              operation: '',
+              error: null,
+              downloadedBytes: 0,
+              downloadTotalBytes: archiveBytes,
+            })
+          : previous(command, args);
+    },
+    { version: scannerManifest.version, archiveBytes: scannerManifest.archive.bytes },
+  );
   await page.getByRole('combobox', { name: 'Verfahren', exact: true }).selectOption('local');
   await page.getByText('Scanner läuft lokal', { exact: true }).waitFor();
   await capture('local-scanner', page.getByRole('heading', { name: 'Lokaler ClamAV', exact: true }));
@@ -474,6 +454,8 @@ try {
     'destination-templates',
     page.getByRole('heading', { name: 'Destination bearbeiten', exact: true }),
   );
+  await captureTestJourney({ page, open, button, capture });
+  await captureFollowups({ page, open, button, capture });
   console.log(`${captures.size} Abbildungen mit fiktiven Testdaten: ${directory}`);
 } finally {
   await browser.close();

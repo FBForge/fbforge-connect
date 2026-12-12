@@ -58,11 +58,21 @@ test('a bulk preview remains separate from its one confirmed execution and recov
     return envelope({
       ...preview,
       status: 'uncertain',
-      changes: [{ ...row, status: 'uncertain', error: 'resource_unavailable' }],
+      changes: [
+        {
+          ...row,
+          status: 'uncertain',
+          error: 'resource_unavailable',
+          httpStatus: 503,
+          problemType: 'service-unavailable',
+        },
+      ],
     });
   }, session);
   assert.equal(reads, 1);
   assert.equal(result.status, 'uncertain');
+  assert.equal(result.changes[0].httpStatus, 503);
+  assert.equal(result.changes[0].problemType, 'service-unavailable');
 });
 
 test('invalid fields, duplicate IDs and v2 writes cannot reach the native boundary', async () => {
@@ -87,6 +97,10 @@ test('invalid fields, duplicate IDs and v2 writes cannot reach the native bounda
 test('foreign sessions, changed attempts, unknown properties and foreign destinations cannot report success', async () => {
   for (const invalid of [
     { ...preview, unexpected: true },
+    { ...preview, changes: [{ ...row, httpStatus: '400' }] },
+    { ...preview, changes: [{ ...row, httpStatus: 600 }] },
+    { ...preview, changes: [{ ...row, httpStatus: 400 }] },
+    { ...preview, changes: [{ ...row, error: 'resource_unavailable', problemType: '<unsafe>' }] },
     { ...preview, attemptId: 'invalid' },
     { ...preview, changes: [{ ...row, destinationId: B }] },
     { ...preview, changes: [{ ...row, afterJson: '{"clientSecret":"no"}' }] },
@@ -193,4 +207,19 @@ test('an uncertain write is surfaced once without retries', async () => {
     /resource_unavailable/,
   );
   assert.equal(calls, 1);
+});
+
+test('verification diagnostics accept only a fixed phase and field on uncertain writes', async () => {
+  const recover = (verification, status = 'uncertain', error = 'invalid_resource') =>
+    destinationUpdateState(
+      async () => envelope({ ...preview, status, changes: [{ ...row, status, error, verification }] }),
+      session,
+      attempt,
+    );
+
+  assert.equal((await recover('sdk_ack:callback')).changes[0].verification, 'sdk_ack:callback');
+  for (const verification of ['wire_ack:secret', 'readback:example.invalid', 'get:callback']) {
+    await assert.rejects(recover(verification), /engine_protocol_error/);
+  }
+  await assert.rejects(recover('wire_ack:name', 'failed'), /engine_protocol_error/);
 });

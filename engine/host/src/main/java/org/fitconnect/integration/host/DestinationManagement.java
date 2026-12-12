@@ -16,7 +16,8 @@ final class DestinationManagement {
             List<String> metadataVersions,
             List<String> possibleNextStatus,
             String type,
-            String offersJson) {}
+            String offersJson,
+            String extrasJson) {}
 
     record Change(
             String destinationId,
@@ -24,11 +25,19 @@ final class DestinationManagement {
             String beforeJson,
             String afterJson,
             String status,
-            String error) {}
+            String error,
+            Integer httpStatus,
+            String problemType,
+            String verification) {}
 
     record Preview(String attemptId, String status, List<Change> changes) {}
 
-    private record Pending(String id, JsonObject snapshot, JsonObject patch, Change view) {}
+    private record Pending(String id, JsonObject snapshot, JsonObject patch, Change view) {
+        @Override
+        public String toString() {
+            return "Pending[destinationId=" + id + "]";
+        }
+    }
 
     private final ApiVersion api;
     private final ResourceExchange remote;
@@ -37,7 +46,7 @@ final class DestinationManagement {
     private Preview state = new Preview(null, "idle", List.of());
     private long expires;
     private static final Set<String> CONTACT =
-            Set.of("legalName", "address", "phone", "email", "unit");
+            Set.of("legalName", "address", "phone", "email", "unit", "cc");
 
     DestinationManagement(ApiVersion api, ResourceExchange remote) {
         this(api, remote, () -> System.nanoTime() / 1_000_000);
@@ -70,7 +79,24 @@ final class DestinationManagement {
                 strings(current.get("metadataVersions"), false),
                 strings(current.get("possibleNextStatus"), false),
                 optional(current, "type"),
-                offers(current));
+                offers(current),
+                extras(current));
+    }
+
+    private static String extras(JsonObject current) {
+        var result = new JsonObject();
+        for (String field : List.of("senderAccessRestricted", "publicForRouting"))
+            if (current.has(field) && !current.get(field).isJsonNull())
+                result.add(field, current.get(field).deepCopy());
+        if (current.has("callback") && current.get("callback").isJsonObject()) {
+            var callback = new JsonObject();
+            var url = current.getAsJsonObject("callback").get("url");
+            if (url != null && !url.isJsonNull()) {
+                callback.add("url", url.deepCopy());
+                result.add("callback", callback);
+            }
+        }
+        return result.toString();
     }
 
     private static String offers(JsonObject current) {
@@ -106,7 +132,10 @@ final class DestinationManagement {
                                 "contactInformation",
                                 "metadataVersions",
                                 "publicServices",
-                                "processMessages")
+                                "processMessages",
+                                "callback",
+                                "senderAccessRestricted",
+                                "publicForRouting")
                         .containsAll(changes.keySet())) throw error("invalid_input");
         var rows = new ArrayList<Pending>();
         var seen = new HashSet<String>();
@@ -129,13 +158,20 @@ final class DestinationManagement {
                                             snapshot.has(key)
                                                     ? snapshot.get(key)
                                                     : JsonNull.INSTANCE));
+            var after = DestinationExtras.readable(patch);
+            if (changes.has("callback")
+                    && changes.get("callback").isJsonNull()
+                    && after.has("callback")) after.add("callback", JsonNull.INSTANCE);
             var row =
                     new Change(
                             id,
                             optional(snapshot, "name"),
                             before.toString(),
-                            patch.toString(),
+                            after.toString(),
                             patch.isEmpty() ? "unchanged" : "prepared",
+                            null,
+                            null,
+                            null,
                             null);
             rows.add(new Pending(id, snapshot, patch, row));
         }
@@ -183,12 +219,15 @@ final class DestinationManagement {
             var next = contact(current);
             for (String field : updates.keySet()) {
                 var value = updates.get(field);
-                if (!value.isJsonNull())
+                if (field.equals("cc") && !value.isJsonNull())
+                    DestinationConfiguration.strings(value, 10, 256);
+                else if (!value.isJsonNull())
                     text(value, field.equals("address") ? 2048 : 256, field.equals("address"));
                 next.add(field, value);
             }
             result.add("contactInformation", next);
         }
+        DestinationExtras.copy(changes, result, current);
         if (changes.has("publicServices") || changes.has("processMessages")) {
             for (String field : List.of("publicServices", "processMessages"))
                 if (changes.has(field)) {
@@ -269,6 +308,8 @@ final class DestinationManagement {
                 continue;
             }
             boolean[] dispatched = {false};
+            String[] verification = {null};
+            Set<String> responseMembers = new HashSet<>();
             ResourceExchange oneShot =
                     new ResourceExchange() {
                         public String get(String u, Map<String, String> h) {
@@ -303,6 +344,15 @@ final class DestinationManagement {
                                                 ? "resource_denied"
                                                 : "resource_unavailable",
                                         response.status());
+                            responseMembers.addAll(
+                                    DestinationPatchVerification.responseMembers(
+                                            row.id(),
+                                            row.patch(),
+                                            response.body(),
+                                            DestinationPatchVerification.reporter(
+                                                    verification, "wire_ack")));
+                            verification[0] =
+                                    DestinationPatchVerification.label("sdk_ack", "response");
                             return response;
                         }
                     };
@@ -312,33 +362,32 @@ final class DestinationManagement {
                                 session.patchOwnDestination(
                                         row.id(), row.patch().toString(), oneShot),
                                 64 * 1024);
-                if (!dispatched[0] || !row.id().equals(optional(result, "destinationId")))
-                    throw error("invalid_resource");
-                for (String field : row.patch().keySet()) {
-                    if (Set.of("publicServices", "processMessages", "metadataVersions")
-                            .contains(field)) {
-                        var projected = new JsonObject();
-                        projected.add(field, result.get(field));
-                        var returned =
-                                StrictJson.object(
-                                        session.canonicalDestinationMutation(
-                                                "patch", projected.toString()),
-                                        65536);
-                        var intended =
-                                StrictJson.object(
-                                        session.canonicalDestinationMutation(
-                                                "patch",
-                                                "{\""
-                                                        + field
-                                                        + "\":"
-                                                        + row.patch().get(field)
-                                                        + "}"),
-                                        65536);
-                        if (!normalizedReplyStandards(returned)
-                                .equals(normalizedReplyStandards(intended)))
-                            throw error("invalid_resource");
-                    } else if (!Objects.equals(row.patch().get(field), result.get(field)))
+                if (!responseMembers.contains("destinationId")) throw error("invalid_resource");
+                // Never read back a contradictory acknowledgement. An omission can be
+                // verified once; callback removal always requires a fresh read.
+                boolean complete =
+                        DestinationPatchVerification.matches(
+                                session,
+                                row.id(),
+                                row.patch(),
+                                result,
+                                responseMembers,
+                                DestinationPatchVerification.reporter(verification, "sdk_ack"));
+                if (!complete || DestinationPatchVerification.removesCallback(row.patch())) {
+                    try {
+                        verification[0] =
+                                DestinationPatchVerification.label("readback", "response");
+                        DestinationPatchVerification.matches(
+                                session,
+                                row.id(),
+                                row.patch(),
+                                read(session, row.id()),
+                                null,
+                                DestinationPatchVerification.reporter(verification, "readback"));
+                    } catch (Exception readbackFailure) {
+                        // A failed read cannot establish that the earlier write was rejected.
                         throw error("invalid_resource");
+                    }
                 }
                 rows.set(i, outcome(row.view(), "updated", null));
             } catch (Exception failure) {
@@ -353,7 +402,15 @@ final class DestinationManagement {
                 boolean unknown = dispatched[0] && !rejected;
                 uncertain |= unknown;
                 failed = true;
-                rows.set(i, outcome(row.view(), unknown ? "uncertain" : "failed", known.code()));
+                rows.set(
+                        i,
+                        outcome(
+                                row.view(),
+                                unknown ? "uncertain" : "failed",
+                                known.code(),
+                                known.httpStatus(),
+                                known.problemType(),
+                                unknown ? verification[0] : null));
             }
             state = new Preview(id, "running", List.copyOf(rows));
         }
@@ -363,33 +420,6 @@ final class DestinationManagement {
                         uncertain ? "uncertain" : failed ? "partial" : "completed",
                         List.copyOf(rows));
         return state;
-    }
-
-    // Supported reply schemas are membership, not preference. Keep the dispatched request exact,
-    // but accept a server ordering change in this advertised list. Sorting preserves duplicates:
-    // missing, added or changed standards still fail verification and never cause an automatic
-    // retry.
-    private static JsonObject normalizedReplyStandards(JsonObject value) {
-        var copy = value.deepCopy();
-        if (!(copy.get("publicServices") instanceof JsonArray services)) return copy;
-        for (var service : services) {
-            if (!(service instanceof JsonObject object)
-                    || !(object.get("replyChannels") instanceof JsonObject channels)
-                    || !(channels.get("fitConnect") instanceof JsonObject fit)
-                    || !(fit.get("processStandards") instanceof JsonArray standards)) continue;
-            var sorted = new JsonArray();
-            standards.asList().stream()
-                    .sorted(Comparator.comparing(JsonElement::toString))
-                    .forEach(sorted::add);
-            fit.add("processStandards", sorted);
-        }
-        // Normalized reply lists also change a Service record's hash and thus SDK Set iteration.
-        var sortedServices = new JsonArray();
-        services.asList().stream()
-                .sorted(Comparator.comparing(JsonElement::toString))
-                .forEach(sortedServices::add);
-        copy.add("publicServices", sortedServices);
-        return copy;
     }
 
     private Preview finish(String id, String status, List<Change> rows, String code) {
@@ -408,8 +438,26 @@ final class DestinationManagement {
     }
 
     private static Change outcome(Change row, String status, String error) {
+        return outcome(row, status, error, null, null, null);
+    }
+
+    private static Change outcome(
+            Change row,
+            String status,
+            String error,
+            Integer httpStatus,
+            String problemType,
+            String verification) {
         return new Change(
-                row.destinationId(), row.name(), row.beforeJson(), row.afterJson(), status, error);
+                row.destinationId(),
+                row.name(),
+                row.beforeJson(),
+                row.afterJson(),
+                status,
+                error,
+                httpStatus,
+                problemType,
+                verification);
     }
 
     private static String optional(JsonObject o, String field) {

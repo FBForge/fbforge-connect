@@ -30,8 +30,11 @@ final class CaseLogVerification {
                                     // issuer and exact case. Case receipts may have different
                                     // issuers.
                                     var context =
-                                            ValidationContext.withoutAuthTagValidation(
-                                                    destination, caseId);
+                                            destination == null
+                                                    ? ValidationContext.withoutAuthTagValidation(
+                                                            caseId)
+                                                    : ValidationContext.withoutAuthTagValidation(
+                                                            destination, caseId);
                                     errors.addAll(
                                             sdk.events.validateEventLogs(context, List.of(token)));
                                 } catch (Exception failure) {

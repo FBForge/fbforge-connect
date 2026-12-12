@@ -14,6 +14,12 @@ const source = await readFile(
   'utf8',
 );
 const pack = () => JSON.parse(source);
+test('attachment decoding rejects invalid and noncanonical padding without a recursive regular expression', () => {
+  const attachment = pack().cases[0].request.attachments[0];
+  for (const base64 of ['AA=', 'AA=Q', 'A===', 'A?AA', 'AB=='])
+    assert.throws(() => attachmentBytes({ ...attachment, base64 }), /test_pack_invalid/);
+  assert.deepEqual([...attachmentBytes({ ...attachment, base64: 'AA==' })], [0]);
+});
 test('portable test packages retain exact JSON/XML bytes, attachments and reply expectations', () => {
   const parsed = parseTestPack(source);
   assert.deepEqual(parseTestPack(serializeTestPack(parsed)), parsed);
@@ -22,6 +28,20 @@ test('portable test packages retain exact JSON/XML bytes, attachments and reply 
     'Fiktiver Nachweis.',
   );
   assert.equal(parsed.cases[1].request.data, pack().cases[1].request.data);
+});
+
+test('SenderReference survives draft export and portable test package round trips', async () => {
+  const request = { ...pack().cases[0].request, senderReference: 'Test-Ä/123' };
+  const exported = await packFromDraft(request, new Blob([request.data]), []);
+  assert.equal(parseTestPack(serializeTestPack(exported)).cases[0].request.senderReference, 'Test-Ä/123');
+  for (const invalid of ['', ' ', 'x'.repeat(1025), 'line\nbreak', 123, {}]) {
+    const value = pack();
+    value.cases[0].request.senderReference = invalid;
+    assert.throws(() => validateTestPack(value), /test_pack_invalid/);
+  }
+  const value = pack();
+  value.cases[0].reply.senderReference = 'not-a-request';
+  assert.throws(() => validateTestPack(value), /test_pack_invalid/);
 });
 test('packages reject credentials, ambiguous attachments, wrong schema IDs and incompatible replies', () => {
   for (const mutate of [

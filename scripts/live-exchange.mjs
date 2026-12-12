@@ -12,6 +12,7 @@ import { probeSenderRestrictions } from './live-sender-restrictions.mjs';
 import { scannerFixture } from './live-scanner-fixture.mjs';
 import { probeReplyOffers } from './live-destination-offers.mjs';
 import { acceptanceScope, exerciseAcceptance } from './live-acceptance-scope.mjs';
+import { probePublicBackup } from './live-destination-backup.mjs';
 
 const requireCheck = (value, code = 'acceptance_check_failed') => {
   if (!value) throw new Error(code);
@@ -22,10 +23,13 @@ for (const secretName of secretNames)
 const scope = acceptanceScope({
   uiOnly: process.env.FBFORGE_UI_ONLY === 'true',
   installer: process.env.FBFORGE_UI_INSTALLER,
+  baseOnly: process.env.FBFORGE_UI_BASE_ONLY === 'true',
+  reviewOnly: process.env.FBFORGE_UI_REVIEW_ONLY === 'true',
 });
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bridge = join(root, 'desktop/native-contracts/target/debug/examples/profile-checkpoint.exe');
 const directory = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), 'fbforge-live-'));
+const additionalFixtures = new Map();
 const runName = `FBForge Connect CI ${randomUUID()}`;
 const applicationUri = 'urn:fit-connect:test-client:demo:application:1';
 const replyUri = 'urn:fit-connect:test-client:demo:reply:1';
@@ -248,8 +252,10 @@ async function verifiedLog(engine, command, fields, expectedEvent = null) {
     if (expectedEvent) requireCheck(found, 'receipt_event_missing');
   }
 }
-async function exchange(api, format, withProcess = false, receiptAction = 'accept') {
+async function exchange(api, format, withProcess = false, receiptAction = 'accept', continuationCase = null) {
+  requireCheck(!continuationCase || api === 'v3', 'case_continuation_requires_v3');
   stage = `${api}_${withProcess ? 'process' : format}${receiptAction === 'reject' ? '_reject' : ''}`;
+  if (continuationCase) stage += '_continuation';
   let sender = await openNativeSession('sender', api);
   const receiver = api === 'v3' ? receiverV3 : await openNativeSession('subscriber', api);
   if (api === 'v2') await restore(receiver, 'subscriber-v3', (item) => Boolean(item.destinationKey));
@@ -278,7 +284,7 @@ async function exchange(api, format, withProcess = false, receiptAction = 'accep
     region: 'DE',
     schemaUri,
     mimeType,
-    caseId: null,
+    caseId: continuationCase,
     processMessage: withProcess ? requestMessage : null,
     replyOffer: {
       schemaUri: replyUri,
@@ -301,6 +307,7 @@ async function exchange(api, format, withProcess = false, receiptAction = 'accep
   await checkpoint(sender);
   if (sent.status !== 'sent') console.log(`Send failure ${api}: ${JSON.stringify(sent.diagnostics || [])}`);
   requireCheck(sent.status === 'sent', `submission_${sent.status}`);
+  requireCheck(!continuationCase || sent.caseId === continuationCase, 'case_continuation_changed_case');
   await archivedCopy(sender, sent.submissionId, 'sent', 'submission', data, attachment, 'sent');
   console.log(`${stage}: one native send confirmed; exact local send snapshot verified`);
   const localSchemas = xml ? [{ uri: xmlUri, contentId: await upload(receiver, xmlSchema) }] : [];
@@ -447,6 +454,7 @@ async function exchange(api, format, withProcess = false, receiptAction = 'accep
     receiver.native.close();
     engines.delete(receiver.native);
   }
+  return { caseId: sent.caseId, submissionId: sent.submissionId, replyId: reply.replyId };
 }
 async function prepareReplySource() {
   stage = 'source_metadata_setup';
@@ -534,7 +542,31 @@ async function cleanupManagedFixture(manager, fixtureId, fixtureName, fixtureTyp
   }
   console.log('Temporary owned TEST destination removed');
 }
+async function cleanupAdditional() {
+  for (const [fixtureName, entry] of additionalFixtures) {
+    let id = entry.id;
+    if (!id) {
+      const matches = [];
+      for (let offset = 0; offset <= 200; offset += 20) {
+        const page = await receiverV3.call('list_destinations', { offset });
+        matches.push(
+          ...page.destinations.filter((item) => item.name === fixtureName && item.type === entry.type),
+        );
+        if (offset + page.destinations.length >= page.totalCount) break;
+      }
+      requireCheck(matches.length <= 1, 'cleanup_additional_fixture_ambiguous');
+      id = matches[0]?.destinationId;
+    }
+    if (id) await cleanupManagedFixture(receiverV3, id, fixtureName, entry.type);
+  }
+}
 async function cleanup() {
+  let additionalError;
+  try {
+    await cleanupAdditional();
+  } catch (error) {
+    additionalError = error;
+  }
   if (!destination && creationBundle) {
     const matches = [];
     for (let offset = 0; offset <= 100; offset += 20) {
@@ -555,8 +587,8 @@ async function cleanup() {
     await cleanupManagedFixture(receiverV3, destination, runName, 'A');
     destination = null;
   }
+  if (additionalError) throw additionalError;
 }
-
 try {
   await prepareReplySource();
   stage = 'destination_setup';
@@ -626,10 +658,29 @@ try {
   console.log(
     'Native destination creation, exact registration readback, DPAPI checkpoint/restart and separate activation passed',
   );
+  stage = 'public_destination_backup_contract';
+  await probePublicBackup({
+    engine: receiverV3,
+    destination,
+    name: runName,
+    validate: (backupDocument) => protectedBridge('public-backup', destination, backupDocument),
+  });
+  console.log(
+    'Actual authenticated SDK destination and public keys satisfy the product Rust backup validator',
+  );
   const completedScope = await exerciseAcceptance(scope, {
     native: async () => {
       for (const api of ['v2', 'v3']) for (const format of ['json', 'xml']) await exchange(api, format);
-      await exchange('v3', 'json', true);
+      const firstProcess = await exchange('v3', 'json', true);
+      const continuation = await exchange('v3', 'json', true, 'accept', firstProcess.caseId);
+      requireCheck(
+        continuation.submissionId !== firstProcess.submissionId &&
+          continuation.replyId !== firstProcess.replyId,
+        'case_continuation_reused_message',
+      );
+      console.log(
+        'Real TEST v3: two separately confirmed process exchanges retained one case after receipts and session restart',
+      );
       await exchange('v3', 'json', false, 'reject');
       stage = 'sender_destination_restriction';
       await probeSenderRestrictions({
@@ -707,6 +758,33 @@ try {
         receiverProfiles,
         readOwnedDestination: () =>
           receiverV3.call('load_managed_destination', { destinationId: destination }),
+        async readManagedFixture(id) {
+          requireCheck(
+            id === destination || [...additionalFixtures.values()].some((item) => item.id === id),
+            'fixture_read_id_denied',
+          );
+          return receiverV3.call('load_managed_destination', { destinationId: id });
+        },
+        expectCreatedDestination(fixtureName, type = 'A') {
+          requireCheck(
+            fixtureName.startsWith(runName) && !additionalFixtures.has(fixtureName),
+            'additional_fixture_name_denied',
+          );
+          additionalFixtures.set(fixtureName, { type, id: null });
+        },
+        async confirmCreatedDestination(fixtureName, id) {
+          const entry = additionalFixtures.get(fixtureName);
+          requireCheck(
+            entry && id !== destination && id !== process.env.SENDERDEST,
+            'additional_fixture_id_denied',
+          );
+          const detail = await receiverV3.call('load_managed_destination', { destinationId: id });
+          requireCheck(
+            detail.name === fixtureName && detail.type === entry.type,
+            'additional_fixture_ownership_failed',
+          );
+          entry.id = id;
+        },
         ...scannerFixture({
           openSender: (api) => openNativeSession('sender', api),
           receiver: (api) => (api === 'v3' ? receiverV3 : receiverV2),

@@ -85,6 +85,12 @@ export async function sendSubmission(
   await page.locator('#send-target').fill(fixture.destination);
   await page.getByRole('button', { name: 'Leistungen laden', exact: true }).click();
   await page.locator('#send-service').selectOption(fixture.service);
+  const senderReference = api === 'v2' ? 'CI-Referenz-Ä/123' : null;
+  if (senderReference) {
+    const options = page.locator('.address-options');
+    if (!(await options.evaluate((element) => element.open))) await options.locator('summary').click();
+    await page.locator('#send-sender-reference').fill(senderReference);
+  }
   if (api === 'v3') {
     const source = page.locator('#send-source');
     if (await source.evaluate((element) => element.tagName === 'SELECT')) {
@@ -120,15 +126,17 @@ export async function sendSubmission(
     await page.locator('input#send-validation-schemas').setInputFiles(path);
     await page.locator('[id^="send-local-schema-"]').fill(fixture.xmlUri);
   }
-  const text = invalid
-    ? '{}'
-    : xml
-      ? '<antrag><vorname>Erika</vorname><anliegen>Fiktiver UI-Test</anliegen></antrag>'
-      : JSON.stringify({
-          antragstellendePerson: { vorname: 'Erika', nachname: 'Musterfrau' },
-          anliegen: 'Fiktiver UI-Test ohne echte Personendaten',
-          referenz: fixture.runName,
-        });
+  const text =
+    fixture.request?.data ||
+    (invalid
+      ? '{}'
+      : xml
+        ? '<antrag><vorname>Erika</vorname><anliegen>Fiktiver UI-Test</anliegen></antrag>'
+        : JSON.stringify({
+            antragstellendePerson: { vorname: 'Erika', nachname: 'Musterfrau' },
+            anliegen: 'Fiktiver UI-Test ohne echte Personendaten',
+            referenz: fixture.runName,
+          }));
   await page.locator('#send-data').fill(text);
   if (!xml && !invalid) {
     const labels = page.getByRole('button', { name: 'Formularbeschriftungen laden', exact: true });
@@ -149,8 +157,11 @@ export async function sendSubmission(
   await page.getByRole('button', { name: 'Weiter: Anlagen & Antwortkanal', exact: true }).click();
   const removeAttachment = page.getByRole('button', { name: 'Anlage entfernen', exact: true });
   while (await removeAttachment.count()) await removeAttachment.first().click();
-  await page.getByRole('checkbox', { name: 'Antworten über FIT-Connect anbieten', exact: true }).check();
-  await page.locator('#send-reply-schema').selectOption(fixture.replyUri);
+  const offerReply = !fixture.request || Boolean(fixture.request.replyOffer);
+  await page
+    .getByRole('checkbox', { name: 'Antworten über FIT-Connect anbieten', exact: true })
+    .setChecked(offerReply);
+  if (offerReply) await page.locator('#send-reply-schema').selectOption(fixture.replyUri);
   const attachment = join(fixture.directory, 'ui-test-attachment.txt');
   await writeFile(attachment, 'Fiktive TEST-Anlage aus der installierten Oberfläche.');
   const pdf = join(fixture.directory, 'ui-fictional-attachment.pdf');
@@ -158,19 +169,52 @@ export async function sendSubmission(
     pdf,
     await readFile(new URL('../../frontend/test-fixtures/assets/fictional-attachment.pdf', import.meta.url)),
   );
-  await page.locator('input#send-attachments').setInputFiles([attachment, pdf]);
+  if (fixture.request) {
+    await page.locator('input#send-attachments').setInputFiles(
+      fixture.request.attachments.map((part) => ({
+        name: part.fileName,
+        mimeType: part.mimeType,
+        buffer: Buffer.from(part.base64, 'base64'),
+      })),
+    );
+  } else await page.locator('input#send-attachments').setInputFiles([attachment, pdf]);
+  if (process.env.FBFORGE_UI_SCANNER === 'true')
+    await page
+      .locator('.scan-status')
+      .getByText('Lokaler Virenscan bereit', { exact: true })
+      .waitFor({ timeout: 120000 });
   await page.getByRole('button', { name: 'Versand vorbereiten', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Einreichung an FIT-Connect senden?', exact: true })
-    .getByRole('button', { name: 'Jetzt an FIT-Connect senden', exact: true })
-    .click();
-  await page.getByText('An FIT-Connect übergeben', { exact: true }).filter({ visible: true }).waitFor();
+  const confirmation = page.getByRole('dialog', {
+    name: 'Einreichung an FIT-Connect senden?',
+    exact: true,
+  });
+  if (senderReference) await confirmation.getByText(senderReference, { exact: true }).waitFor();
+  const sendStarted = performance.now();
+  await confirmation.getByRole('button', { name: 'Jetzt an FIT-Connect senden', exact: true }).click();
+  const result = page.locator('[aria-labelledby="send-title"] > div[role="status"] .status-badge');
+  // Observe this one confirmed operation. A delayed response never becomes a second send.
+  await until(
+    async () => {
+      const status = (await result.allTextContents())[0]?.trim();
+      if (status === 'Versand fehlgeschlagen' || status === 'Versandausgang ungewiss')
+        throw new Error('live_ui_send_reported_failure');
+      if (await page.locator('[aria-labelledby="send-title"] > .action-notice:visible').count())
+        throw new Error('live_ui_send_error_reported');
+      return status === 'An FIT-Connect übergeben';
+    },
+    'live_ui_send_not_completed',
+    150000,
+  );
+  if (performance.now() - sendStarted > 45000)
+    console.log(
+      `Real desktop UI: one confirmed send completed after ${Math.round((performance.now() - sendStarted) / 1000)} seconds without a retry`,
+    );
   const submissionId = await copyValue(page, 'Submission ID');
   const caseId = await copyValue(page, 'Case ID');
   console.log(
     `Real desktop UI: ${api} ${xml ? 'XML' : 'JSON'} schema check, attachment and one confirmed send passed`,
   );
-  return { submissionId, caseId, text, api, invalid, processMessage };
+  return { submissionId, caseId, text, api, invalid, processMessage, senderReference };
 }
 export async function openSubmission(page, fixture, message) {
   await navigate(page, 'Empfangen');

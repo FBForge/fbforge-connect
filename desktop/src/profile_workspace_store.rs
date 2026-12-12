@@ -7,6 +7,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+#[path = "profile_workspace_verification.rs"]
+mod verification;
+use verification::valid_destination_verification;
 
 #[derive(Default, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -28,8 +31,8 @@ pub fn valid_changes(value: &Value) -> bool {
     let Some(fields) = value.as_object() else {
         return false;
     };
-    !fields.is_empty() && fields.len() <= 6 && serde_json::to_vec(value).is_ok_and(|v| v.len() <= 24 * 1024)
-        && fields.keys().all(|k| ["name", "status", "contactInformation", "metadataVersions", "publicServices", "processMessages"].contains(&k.as_str()))
+    !fields.is_empty() && fields.len() <= 9 && serde_json::to_vec(value).is_ok_and(|v| v.len() <= 24 * 1024)
+        && fields.keys().all(|k| ["name", "status", "contactInformation", "metadataVersions", "publicServices", "processMessages", "callback", "senderAccessRestricted", "publicForRouting"].contains(&k.as_str()))
         // Nested keys are public configuration fields only; imported credentials/keys are never retained.
         && public_tree(value, 0)
 }
@@ -59,15 +62,33 @@ fn public_tree(value: &Value, depth: usize) -> bool {
                         "submissionSchemas",
                         "replyChannels",
                         "fitConnect",
+                        "eMail",
+                        "usePgp",
+                        "deMail",
+                        "elster",
+                        "fink",
+                        "idBundDeMailbox",
+                        "useStatusMonitor",
                         "processStandards",
                         "schemaUri",
                         "mimeType",
                         "processModelId",
                         "messageId",
                         "schemas",
+                        "callback",
+                        "url",
+                        "senderAccessRestricted",
+                        "allowedSenders",
+                        "allowedSenderDestinations",
+                        "enabled",
+                        "publicForRouting",
                     ]
                     .contains(&key.as_str())
-                        && public_tree(v, depth + 1)
+                        && (matches!(
+                            key.as_str(),
+                            "enabled" | "publicForRouting" | "usePgp" | "useStatusMonitor"
+                        ) && v.is_boolean()
+                            || public_tree(v, depth + 1))
                 })
         }
         Value::Array(values) => {
@@ -110,7 +131,17 @@ fn valid_snapshot(value: &Value) -> bool {
     rows.len() <= 10
         && rows.iter().all(|row| {
             row.as_object().is_some_and(|r| {
-                r.len() == 6
+                (6..=9).contains(&r.len())
+                    && [
+                        "destinationId",
+                        "name",
+                        "beforeJson",
+                        "afterJson",
+                        "status",
+                        "error",
+                    ]
+                    .iter()
+                    .all(|key| r.contains_key(*key))
                     && r.keys().all(|k| {
                         [
                             "destinationId",
@@ -119,10 +150,28 @@ fn valid_snapshot(value: &Value) -> bool {
                             "afterJson",
                             "status",
                             "error",
+                            "httpStatus",
+                            "problemType",
+                            "verification",
                         ]
                         .contains(&k.as_str())
                     })
             }) && row["destinationId"].as_str().is_some_and(valid_session_id)
+                && valid_destination_verification(row)
+                && (row["httpStatus"].is_null()
+                    || row["httpStatus"]
+                        .as_u64()
+                        .is_some_and(|n| (100..=599).contains(&n)))
+                && (row["problemType"].is_null()
+                    || row["problemType"].as_str().is_some_and(|s| {
+                        !s.is_empty()
+                            && s.len() <= 128
+                            && s.as_bytes()[0].is_ascii_lowercase()
+                            && s.bytes()
+                                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                    }))
+                && (!row["error"].is_null()
+                    || (row["httpStatus"].is_null() && row["problemType"].is_null()))
                 && (row["name"].is_null() || row["name"].as_str().is_some_and(|s| s.len() <= 512))
                 && (row["error"].is_null()
                     || row["error"].as_str().is_some_and(|s| {
@@ -314,6 +363,18 @@ mod tests {
         }
     }
     #[test]
+    fn public_reply_channel_options_survive_templates_without_credentials() {
+        let mut value = serde_json::json!({"publicServices":[{"replyChannels":{
+            "fitConnect":{"processStandards":["urn:reply:1"]},
+            "eMail":{"usePgp":true}, "deMail":{}, "elster":{}, "fink":{},
+            "idBundDeMailbox":{"useStatusMonitor":false}
+        }}]});
+        assert!(valid_changes(&value));
+        value["publicServices"][0]["replyChannels"]["eMail"]["privateKey"] =
+            Value::String("must not be retained".into());
+        assert!(!valid_changes(&value));
+    }
+    #[test]
     fn recent_deduplicates_and_favorite_does_not_add_history() {
         let mut data = Workspace::default();
         data.remember(ID.into(), None).unwrap();
@@ -369,6 +430,33 @@ mod tests {
         invalid["changes"][0]["afterJson"] = serde_json::json!("{\"clientSecret\":\"never\"}");
         assert!(data.journal(invalid).is_err());
         assert_eq!(data.history[0]["snapshot"]["status"], "cancelled");
+    }
+    #[test]
+    fn journal_accepts_bounded_api_diagnostics_and_legacy_snapshots() {
+        let mut value = snapshot("partial");
+        let row = &mut value["changes"][0];
+        row["status"] = serde_json::json!("failed");
+        row["error"] = serde_json::json!("resource_unavailable");
+        row["httpStatus"] = serde_json::json!(400);
+        row["problemType"] = serde_json::json!("invalid-request");
+        let mut data = Workspace::default();
+        data.journal(value.clone()).unwrap();
+        assert_eq!(data.history[0]["snapshot"], value);
+        for (field, bad) in [
+            ("httpStatus", serde_json::json!(600)),
+            (
+                "problemType",
+                serde_json::json!("https://example.invalid/raw"),
+            ),
+            ("problemType", serde_json::json!("")),
+            ("error", Value::Null),
+            ("body", serde_json::json!("must-not-be-retained")),
+        ] {
+            let mut invalid = value.clone();
+            invalid["changes"][0][field] = bad;
+            assert!(data.journal(invalid).is_err());
+        }
+        data.journal(snapshot("prepared")).unwrap();
     }
     #[test]
     fn retention_is_bounded_and_corrupt_or_unprotected_history_is_rejected() {

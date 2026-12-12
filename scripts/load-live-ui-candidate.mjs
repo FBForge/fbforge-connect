@@ -8,6 +8,21 @@ const requireCheck = (value, code) => {
   if (!value) throw new Error(code);
 };
 const repository = 'FBForge/fbforge-connect';
+function validationArtifact(runId) {
+  const document = JSON.parse(
+    execFileSync('gh', ['api', `repos/${repository}/actions/runs/${runId}/artifacts?per_page=100`]),
+  );
+  const artifacts = document.artifacts.filter((item) => item.name === 'windows-alpha-unsigned-setup');
+  requireCheck(document.total_count <= 100 && artifacts.length === 1, 'ui_validation_artifact_invalid');
+  const artifact = artifacts[0];
+  requireCheck(
+    artifact.expired === false &&
+      Number.isSafeInteger(artifact.id) &&
+      /^sha256:[a-f0-9]{64}$/.test(artifact.digest),
+    'ui_validation_artifact_invalid',
+  );
+  return artifact;
+}
 try {
   requireCheck(process.env.GITHUB_REPOSITORY === repository, 'ui_repository_denied');
   requireCheck(process.env.GITHUB_EVENT_NAME === 'workflow_dispatch', 'ui_event_denied');
@@ -24,6 +39,7 @@ try {
         /^(?:release|fix)\/[A-Za-z0-9._/-]+$/.test(run.head_branch)),
     'ui_validation_not_trusted',
   );
+  const artifact = validationArtifact(runId);
   const directory = await mkdtemp(join(process.env.RUNNER_TEMP, 'fbforge-ui-candidate-'));
   execFileSync(
     'gh',
@@ -64,9 +80,21 @@ try {
     bytes.length === manifest.bytes && createHash('sha256').update(bytes).digest('hex') === manifest.sha256,
     'ui_installer_digest_mismatch',
   );
+  const currentArtifact = validationArtifact(runId);
+  const currentRun = JSON.parse(execFileSync('gh', ['api', `repos/${repository}/actions/runs/${runId}`]));
+  requireCheck(
+    currentArtifact.id === artifact.id &&
+      currentArtifact.digest === artifact.digest &&
+      Number.isSafeInteger(run.run_attempt) &&
+      run.run_attempt >= 1 &&
+      currentRun.run_attempt === run.run_attempt &&
+      currentRun.status === 'completed' &&
+      currentRun.conclusion === 'success',
+    'ui_validation_changed_during_download',
+  );
   await appendFile(
     process.env.GITHUB_ENV,
-    `FBFORGE_UI_INSTALLER=${installer}\nFBFORGE_UI_SOURCE_SHA=${run.head_sha}\nFBFORGE_UI_VERSION=${version}\n`,
+    `FBFORGE_UI_INSTALLER=${installer}\nFBFORGE_UI_SOURCE_SHA=${run.head_sha}\nFBFORGE_UI_VERSION=${version}\nFBFORGE_UI_VALIDATION_RUN=${runId}\nFBFORGE_UI_INSTALLER_SHA256=${manifest.sha256}\nFBFORGE_UI_VALIDATION_ATTEMPT=${run.run_attempt}\nFBFORGE_UI_VALIDATION_ARTIFACT_ID=${artifact.id}\nFBFORGE_UI_VALIDATION_ARTIFACT_DIGEST=${artifact.digest}\n`,
   );
   console.log(`Real desktop UI candidate: validated run ${runId}, source ${run.head_sha}`);
 } catch (error) {

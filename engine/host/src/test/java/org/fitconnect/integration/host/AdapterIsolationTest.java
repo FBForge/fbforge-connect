@@ -47,9 +47,9 @@ class AdapterIsolationTest {
             var v2 = registry.probe(ApiVersion.V2);
             var v3 = registry.probe(ApiVersion.V3);
             assertEquals("v2", v2.apiVersion());
-            assertEquals("3.5.2", v2.sdkVersion());
+            assertEquals("3.6.1", v2.sdkVersion());
             assertEquals("v3", v3.apiVersion());
-            assertEquals("4.0.0", v3.sdkVersion());
+            assertEquals("4.0.1", v3.sdkVersion());
             assertEquals("TEST", v2.environment());
             assertEquals("TEST", v3.environment());
             assertTrue(v2.isolated());

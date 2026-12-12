@@ -34,7 +34,8 @@ final class ReplyReceipts {
                     || !evidence.attachments().keySet().containsAll(request.blockedAttachments()))
                 throw new SessionException("verification_failed");
             return new AcceptReply(
-                    ReceiptSigner.attachmentProblems(request.blockedAttachments()),
+                    ReceiptSigner.acceptanceProblems(
+                            request.blockedAttachments(), request.schemaViolation()),
                     new AuthenticationTags(
                             evidence.data(), evidence.metadata(), evidence.attachments()));
         }
@@ -80,7 +81,7 @@ final class ReplyReceipts {
             var context =
                     body instanceof AcceptReply accept
                             ? ValidationContext.withAuthTagValidation(
-                                    null, request.caseId(), accept.getAuthenticationTags())
+                                    request.caseId(), accept.getAuthenticationTags())
                             : ValidationContext.withoutAuthTagValidation(request.caseId());
             if (!sdk.events.validateEventLogs(context, List.of(token)).isEmpty())
                 throw new SessionException("verification_failed");

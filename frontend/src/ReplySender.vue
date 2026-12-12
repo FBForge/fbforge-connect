@@ -78,7 +78,7 @@ defineExpose({ begin, hasDraft, discardDraft: reset });
     aria-labelledby="reply-send-title"
     :aria-busy="working"
   >
-    <ExampleDraftDialog ref="exampleDialog" :context-key="schemaContext" />
+    <ExampleDraftDialog ref="exampleDialog" :context-key="schemaContext" :explain="explain" />
     <p class="workspace-eyebrow">FIT-Connect {{ environment }}</p>
     <h2 id="reply-send-title">Auf die Einreichung antworten</h2>
     <p>

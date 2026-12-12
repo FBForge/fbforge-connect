@@ -12,7 +12,10 @@ use std::{
     time::Duration,
 };
 
-fn freshclam_command(engine: &Path, configuration: &Path) -> Result<Command, &'static str> {
+fn freshclam_command(
+    engine: &Path,
+    configuration: &Path,
+) -> Result<(Command, Option<crate::network_trust_bundle::TrustBundle>), &'static str> {
     let mut command = Command::new(engine.join("freshclam.exe"));
     // FreshClam's progress output can exceed the bounded helper pipe even on success.
     // The native operation state supplies UI progress, so retain only errors here.
@@ -22,7 +25,8 @@ fn freshclam_command(engine: &Path, configuration: &Path) -> Result<Command, &'s
         .arg("--config-file")
         .arg(configuration);
     crate::network_settings::downloader(&mut command)?;
-    Ok(command)
+    let trust = crate::network_settings::download_trust(&mut command)?;
+    Ok((command, trust))
 }
 impl Runtime {
     pub fn install_offline(&mut self, archive: &Path) -> Result<(), &'static str> {
@@ -32,12 +36,26 @@ impl Runtime {
     }
     pub fn adopt_bundled(&mut self, source: &Path) -> Result<(), &'static str> {
         let archive = source.join("component.zip");
-        if self.current().join("engine/clamd.exe").is_file() || !archive.is_file() {
+        let current = self.current();
+        if !archive.is_file() || package::verify_engine(&current.join("engine")).is_ok() {
             return Ok(());
         }
-        self.install_offline(&archive)?;
-        self.preferences.enabled = true;
-        self.save()
+        let replacing = current.join("engine/clamd.exe").is_file();
+        let stage = unique(&self.root, "install");
+        package::unpack_offline(&archive, &stage)?;
+        if let Err(error) =
+            preserve_newer_databases(&current.join("database"), &stage.join("database"))
+        {
+            let _ = fs::remove_dir_all(&stage);
+            return Err(error);
+        }
+        // commit verifies every selected database with the new pinned engine before replacement.
+        self.commit(stage)?;
+        if !replacing {
+            self.preferences.enabled = true;
+            self.save()?;
+        }
+        Ok(())
     }
     pub fn commit(&mut self, stage: PathBuf) -> Result<(), &'static str> {
         let checked =
@@ -93,12 +111,9 @@ impl Runtime {
             freshclam_configuration(&database, &engine.join("certs"))?,
         )
         .map_err(failure)?;
-        scanner_process::output_with_cancel(
-            &mut freshclam_command(&engine, &conf)?,
-            Duration::from_secs(240),
-            &self.cancel,
-        )
-        .map_err(|error| {
+        let (mut command, _trust) = freshclam_command(&engine, &conf)?;
+        scanner_process::output_with_cancel(&mut command, Duration::from_secs(240), &self.cancel)
+            .map_err(|error| {
             if error == "content_cancelled" {
                 error
             } else {
@@ -171,8 +186,9 @@ impl Runtime {
                 freshclam_configuration(&database, &engine.join("certs"))?,
             )
             .map_err(failure)?;
+            let (mut command, _trust) = freshclam_command(&engine, &conf)?;
             scanner_process::output_with_cancel(
-                &mut freshclam_command(&engine, &conf)?,
+                &mut command,
                 Duration::from_secs(240),
                 &self.cancel,
             )
@@ -227,6 +243,36 @@ fn ensure_database_progress(current: &Path, next: &Path) -> Result<(), &'static 
             if candidate.0 < previous.0 || candidate.1 < previous.1 {
                 return Err("scanner_database_rollback");
             }
+        }
+    }
+    Ok(())
+}
+
+fn preserve_newer_databases(current: &Path, next: &Path) -> Result<(), &'static str> {
+    for name in package::DATABASES {
+        let old_file = current.join(name);
+        let Ok(old) = database_header(&old_file) else {
+            continue;
+        };
+        let next_file = next.join(name);
+        let candidate = database_header(&next_file)?;
+        if candidate.0 >= old.0 && candidate.1 >= old.1 {
+            continue;
+        }
+        let stem = name.trim_end_matches(".cvd");
+        let signature = format!("{stem}-{}.cvd.sign", old.0);
+        let old_signature = current.join(&signature);
+        for (file, max) in [(&old_file, 400 * 1024 * 1024), (&old_signature, 65536)] {
+            let meta = fs::symlink_metadata(file).map_err(|_| "scanner_database_invalid")?;
+            if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > max {
+                return Err("scanner_database_invalid");
+            }
+        }
+        fs::copy(&old_file, &next_file).map_err(failure)?;
+        fs::copy(&old_signature, next.join(&signature)).map_err(failure)?;
+        if old.0 != candidate.0 {
+            fs::remove_file(next.join(format!("{stem}-{}.cvd.sign", candidate.0)))
+                .map_err(failure)?;
         }
     }
     Ok(())
@@ -290,7 +336,8 @@ mod tests {
             ),
             Err("scanner_scan_failed")
         );
-        let mut configured = freshclam_command(&root, &root.join("freshclam.conf")).unwrap();
+        let (mut configured, _trust) =
+            freshclam_command(&root, &root.join("freshclam.conf")).unwrap();
         assert_eq!(
             scanner_process::output_with_cancel(
                 &mut configured,

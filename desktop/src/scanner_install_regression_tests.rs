@@ -141,3 +141,45 @@ fn verified_database_can_repair_missing_or_unreadable_baseline() {
     drop(runtime);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn bundled_upgrade_preserves_only_the_databases_that_would_roll_back() {
+    let runtime = runtime();
+    let root = runtime.root.clone();
+    let current = root.join("installed");
+    let next = root.join("bundled");
+    let timestamp = now() - 86400;
+    for (name, old, new) in [
+        ("main.cvd", 100, 101),
+        ("daily.cvd", 102, 101),
+        ("bytecode.cvd", 100, 100),
+    ] {
+        write_database_header(&current, name, old, timestamp);
+        write_database_header(&next, name, new, timestamp);
+        let stem = name.trim_end_matches(".cvd");
+        fs::write(current.join(format!("{stem}-{old}.cvd.sign")), b"installed").unwrap();
+        fs::write(next.join(format!("{stem}-{new}.cvd.sign")), b"bundled").unwrap();
+    }
+    assert_eq!(
+        ensure_database_progress(&current, &next),
+        Err("scanner_database_rollback")
+    );
+    preserve_newer_databases(&current, &next).unwrap();
+    assert_eq!(ensure_database_progress(&current, &next), Ok(()));
+    assert_eq!(database_header(&next.join("daily.cvd")).unwrap().0, 102);
+    assert_eq!(
+        fs::read(next.join("daily-102.cvd.sign")).unwrap(),
+        b"installed"
+    );
+    assert!(!next.join("daily-101.cvd.sign").exists());
+    assert_eq!(
+        fs::read(next.join("main-101.cvd.sign")).unwrap(),
+        b"bundled"
+    );
+    assert_eq!(
+        fs::read(next.join("bytecode-100.cvd.sign")).unwrap(),
+        b"bundled"
+    );
+    drop(runtime);
+    fs::remove_dir_all(root).unwrap();
+}

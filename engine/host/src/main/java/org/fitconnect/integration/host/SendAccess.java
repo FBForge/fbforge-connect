@@ -98,7 +98,9 @@ final class SendAccess implements ResourceExchange {
                 || (version == ApiVersion.V2
                         && (request.fromDestinationId() != null
                                 || request.processMessage() != null))
-                || (version == ApiVersion.V3 && request.fromDestinationId() == null))
+                || (version == ApiVersion.V3
+                        && (request.fromDestinationId() == null
+                                || request.senderReference() != null)))
             throw error("invalid_submission");
         input = request;
         diagnostics.clear();

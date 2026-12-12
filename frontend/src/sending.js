@@ -38,6 +38,7 @@ const fields = [
   'caseId',
   'processMessage',
   'replyOffer',
+  'senderReference',
 ];
 const diagnosticSteps = new Set([
   'source_access',
@@ -162,7 +163,18 @@ export async function cancelSend(invoke, session, attemptId) {
 }
 
 export async function prepareSend(invoke, session, draft, dataFile, attachments, options = {}) {
-  const normalized = draft && typeof draft === 'object' ? { replyOffer: null, ...draft } : null;
+  const normalized =
+    draft && typeof draft === 'object' ? { replyOffer: null, senderReference: null, ...draft } : null;
+  const reference = normalized?.senderReference;
+  if (
+    reference !== null &&
+    (session?.apiVersion !== 'v2' ||
+      typeof reference !== 'string' ||
+      !reference.trim() ||
+      reference.length > 1024 ||
+      /[\x00-\x1f\x7f]/.test(reference))
+  )
+    throw new Error('invalid_submission');
   if (
     normalized?.replyOffer &&
     typeof normalized.replyOffer === 'object' &&
@@ -231,14 +243,11 @@ export async function prepareSend(invoke, session, draft, dataFile, attachments,
     approved = state(response.attempt);
     if (approved.status !== 'prepared') fail();
     const expected = { ...snapshot, dataBytes: dataFile.size, attachments: fileSummaries };
-    if (
-      !exact(response.summary, [...fields, 'dataBytes', 'attachments']) ||
-      !sameJsonValue(response.summary, expected)
-    )
-      fail();
+    const summary = { senderReference: null, ...response.summary };
+    if (!exact(summary, [...fields, 'dataBytes', 'attachments']) || !sameJsonValue(summary, expected)) fail();
     preparedResult = Object.freeze({
       attempt: approved,
-      summary: response.summary,
+      summary,
       scanStatus: response.scanStatus,
     });
   } catch (error) {

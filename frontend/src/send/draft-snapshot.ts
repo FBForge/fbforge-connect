@@ -9,6 +9,7 @@ type AddressField =
   | 'schema'
   | 'mime'
   | 'caseId'
+  | 'senderReference'
   | 'addressing'
   | 'modelId'
   | 'messageId'
@@ -30,6 +31,7 @@ export function snapshotSendDraft(session: Session, draft: SendDraftRefs) {
     schema,
     mime,
     caseId,
+    senderReference,
     addressing,
     modelId,
     messageId,
@@ -47,6 +49,7 @@ export function snapshotSendDraft(session: Session, draft: SendDraftRefs) {
     schemaUri: schema.value.trim(),
     mimeType: mime.value,
     caseId: caseId.value.trim().toLowerCase() || null,
+    senderReference: session.apiVersion === 'v2' ? senderReference.value.trim() || null : null,
     processMessage:
       session.apiVersion === 'v3' && addressing.value === 'process'
         ? { processModelId: modelId.value.trim(), messageId: messageId.value.trim() }
