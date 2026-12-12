@@ -154,8 +154,12 @@ def download_candidate(run_id, commit=None, checksum=None, version=None, *, offl
     require(len(checks) == 1 and checks[0].get("conclusion") == "success", "package_verification_missing")
     artifacts = api(f"{base}/actions/runs/{run_id}/artifacts?per_page=100")
     require(artifacts.get("total_count", 0) <= 100, "artifact_limit")
-    artifact_name = "windows-alpha-signed-offline-setup" if offline else "windows-alpha-signed-setup"
-    candidates = [item for item in artifacts["artifacts"] if item["name"] == artifact_name]
+    artifact_names = (
+        {"windows-verified-signed-offline-setup", "windows-alpha-signed-offline-setup"}
+        if offline
+        else {"windows-verified-signed-setup", "windows-alpha-signed-setup"}
+    )
+    candidates = [item for item in artifacts["artifacts"] if item["name"] in artifact_names]
     require(len(candidates) <= 1, "candidate_artifact_missing")
     if candidates and not candidates[0]["expired"]:
         artifact = candidates[0]

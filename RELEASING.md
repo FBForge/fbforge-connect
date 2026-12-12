@@ -220,7 +220,8 @@ Privaten Schlüssel und Passwort nie in Git, Transkripte oder Artefakte überneh
 6. Setup, `SHA256SUMS.txt`, `build-info.json`, `signature-info.json`, `<Installer>.sig`
    und `latest.json` prüfen. Erst danach den passenden Tag und Entwurf veröffentlichen.
 
-`windows-alpha-signed-setup` ist ein interner Artefaktname, keine Versionsvorgabe.
+Die `windows-verified-signed-*`-Artefakte enthalten unabhängig geprüfte Release-Pakete.
+Historische `windows-alpha-signed-*`-Artefakte bleiben kompatibel.
 Die Paketversion muss der freizugebenden Version entsprechen. Die Tauri-Signatur entsteht **nach** Authenticode
 und bindet mit `--app-version` die Version. `update-release.py` erzeugt das Manifest,
 der unabhängige Runner prüft mit `verify-update`. Nach dieser Prüfung weder
@@ -255,7 +256,7 @@ aus derselben EXE und prüft ihren SHA-256 vor und nach dem Verpacken. Beide Set
 werden weiterhin getrennt installiert und auf Profilerhalt geprüft.
 
 Der Signierlauf erzeugt außerdem einen vollständigen Offline-WebView2-Installer.
-Er wird getrennt installiert und geprüft. `windows-alpha-signed-offline-setup`
+Er wird getrennt installiert und geprüft. `windows-verified-signed-offline-setup`
 enthält den geprüften Offline-Kandidaten. Der Entwurf erhält ihn als
 `FBForge-Connect_<Version>_windows-x64-offline.zip`. Die automatische Aktualisierung
 verwendet weiterhin das normale Setup. Kein unsigniertes Offline-Artefakt veröffentlichen.
