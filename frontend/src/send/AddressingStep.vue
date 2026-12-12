@@ -12,6 +12,7 @@ const {
   serviceName,
   region,
   caseId,
+  senderReference,
   addressing,
   sendStep,
   recipientButton,
@@ -116,6 +117,20 @@ const {
     <details class="address-options" :open="addressing === 'process'">
       <summary>Weitere Adressierungsoptionen</summary>
       <div class="client-fields">
+        <label v-if="session?.apiVersion === 'v2'" for="send-sender-reference">
+          Absenderreferenz (optional)
+          <input
+            id="send-sender-reference"
+            name="senderReference"
+            v-model="senderReference"
+            type="text"
+            maxlength="1024"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
+            :spellcheck="false"
+          />
+        </label>
         <label v-if="session?.apiVersion === 'v3'" for="send-address">
           Adressierungsart
           <select id="send-address" v-model="addressing">

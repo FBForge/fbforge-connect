@@ -48,10 +48,16 @@ export function attachmentBytes(attachment) {
     !(attachment.description === null || text(attachment.description, 1000)) ||
     typeof attachment.base64 !== 'string' ||
     attachment.base64.length > 6 * 1024 * 1024 ||
-    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(attachment.base64)
+    attachment.base64.length % 4 !== 0 ||
+    /[^A-Za-z0-9+/=]/.test(attachment.base64)
   )
     bad();
-  const binary = atob(attachment.base64);
+  let binary;
+  try {
+    binary = atob(attachment.base64);
+  } catch {
+    bad();
+  }
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   if (btoa(binary) !== attachment.base64 || bytes.length > 4 * 1024 * 1024) bad();
   return bytes;
@@ -70,6 +76,7 @@ function validateAttachments(attachments) {
 function validateMessage(message, request = false) {
   const fields = ['schemaUri', 'mimeType', 'data', 'attachments', 'processMessage'];
   if (request) fields.push('serviceIdentifier', 'serviceName', 'region', 'replyOffer');
+  if (request && Object.hasOwn(message || {}, 'senderReference')) fields.push('senderReference');
   if (
     !exact(message, fields) ||
     !uri(message.schemaUri) ||
@@ -80,6 +87,7 @@ function validateMessage(message, request = false) {
   testDataBytes(message.data, message.mimeType).fill(0);
   validateAttachments(message.attachments);
   if (!request) return;
+  if (Object.hasOwn(message, 'senderReference') && !text(message.senderReference, 1024)) bad();
   if (
     !(
       text(message.serviceIdentifier, 4096) ||
@@ -222,6 +230,7 @@ export async function packFromDraft(draft, dataFile, attachments, schemas = []) 
     ].map((key) => [key, JSON.parse(JSON.stringify(draft[key]))]),
   );
   request.serviceName ||= 'Eigener Prozesstest';
+  if (draft.senderReference != null) request.senderReference = draft.senderReference;
   request.data = new TextDecoder('utf-8', { fatal: true }).decode(await dataFile.arrayBuffer());
   request.attachments = [];
   for (const item of attachments) {

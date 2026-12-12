@@ -5,16 +5,28 @@
 <img src="frontend/src/assets/test-client.png" alt="" width="80" height="80">
 
 Open-Source-Desktop-Client für FIT-Connect. Kein offizielles Produkt der FITKO.
-Die aktuelle Veröffentlichung ist **[0.3.0](https://github.com/FBForge/fbforge-connect/releases/tag/v0.3.0)**.
+Die [aktuelle stabile Version](https://github.com/FBForge/fbforge-connect/releases/latest) enthält die signierten Windows-Installer.
+
+## Neuerungen in 0.4.0
+
+Neu sind geführte Integrationstests mit externen Gegenstellen, Tests aus Vorgängen,
+variable Testdaten, Testserien für API v2/v3 und mehrere fachliche Antworten im selben
+Vorgang. Unfertige Vorbereitungen werden geschützt gesichert. Vollständige Vergleiche
+mit Feldbedingungen und eine gemeinsame Testsammlung vereinfachen wiederholte Prüfungen.
+Konkrete Unterschiede bleiben mit dem Prüfverlauf gespeichert.
+API v2 unterstützt zusätzlich eine optionale Absenderreferenz in den Metadaten,
+der Versandbestätigung und gespeicherten Testfällen.
+Einzelheiten stehen in den [Versionshinweisen](RELEASE_NOTES.md).
 
 - Einreichungen und Antworten über API v2/v3 senden, empfangen und prüfen.
 - JSON/XML und Anlagen ansehen, Nachrichten gesammelt herunterladen und annehmen.
 - Profile und Schlüssel geschützt speichern. Vorgänge gespeicherter Profile bleiben standardmäßig dauerhaft erhalten.
 - Event Logs prüfen, v3-Destinations verwalten und BPMN-Nachrichten auswählen.
-- Testpakete und Abläufe mit Profilzuordnung und gespeichertem Fortschritt wiederverwenden.
-- Eigene JSON-Antwortschemas erstellen, Schemata und erwartete Inhalte vergleichen.
+- Öffentliche Zustellpunkt-Konfiguration im Profil sichern, als JSON ohne Passwort exportieren und für neue oder bestehende Destinations wiederverwenden. Private Schlüssel bleiben im Profil.
+- Tests an einer Stelle vorbereiten, durchführen und auswerten, mit Profilzuordnung und gespeichertem Fortschritt.
+- Eigene JSON-Antwortschemas erstellen, im Profil speichern und anhand der URI automatisch verwenden. Schemata und erwartete Inhalte vergleichen.
 - Optional lokal mit ClamAV oder einer eigenen ClamAV-/ICAP-Gegenstelle scannen.
-- Bei Bedarf einen HTTP-Proxy unter „Einstellungen → Netzwerk und Proxy“ einrichten.
+- Bei Bedarf einen HTTP-Proxy und ausdrücklich freigegebene zusätzliche CA-Zertifikate unter „Einstellungen → Netzwerk und Proxy“ einrichten.
 - Neue stabile Versionen finden und signierte Updates nach Bestätigung installieren.
 
 Für **Windows x64 und FIT-Connect TEST, STAGE und PROD**. STAGE und PROD benötigen

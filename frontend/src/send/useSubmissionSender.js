@@ -43,7 +43,11 @@ export function useSubmissionSender(props, emit) {
     applyServiceNames,
   } = address;
   const source = ref(''),
-    caseId = ref('');
+    caseId = ref(''),
+    senderReference = ref('');
+  watch([() => props.session?.sessionId, () => props.session?.apiVersion], () => {
+    senderReference.value = '';
+  });
   watch(
     [() => props.session?.sessionId, () => props.defaultSource],
     () => {
@@ -85,6 +89,9 @@ export function useSubmissionSender(props, emit) {
           reply: props.testDraft.reply,
           receipt: props.testDraft.receipt,
           schemas: props.testDraft.schemas,
+          ...(props.testDraft.continuationCaseId
+            ? { continuationCaseId: props.testDraft.continuationCaseId }
+            : {}),
         });
     },
   );
@@ -224,6 +231,7 @@ export function useSubmissionSender(props, emit) {
     return snapshotSendDraft(props.session, draft);
   }
   const draft = {
+    senderReference,
     target,
     source,
     service,
@@ -362,6 +370,7 @@ export function useSubmissionSender(props, emit) {
     return activityActions.act(...args);
   }
   return {
+    senderReference,
     storageWarning,
     target,
     attachments,

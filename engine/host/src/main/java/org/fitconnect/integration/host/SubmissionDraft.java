@@ -25,6 +25,7 @@ final class SubmissionDraft {
             String caseId,
             SubmissionInput.ProcessMessage processMessage,
             ReplySummary replyOffer,
+            String senderReference,
             int dataBytes,
             List<FileSummary> attachments) {}
 
@@ -37,6 +38,7 @@ final class SubmissionDraft {
             // Older drafts omit the optional offer. The confirmation always includes its explicit
             // value.
             if (!value.has("replyOffer")) value.add("replyOffer", JsonNull.INSTANCE);
+            if (!value.has("senderReference")) value.add("senderReference", JsonNull.INSTANCE);
             exact(
                     value,
                     "destinationId",
@@ -49,6 +51,7 @@ final class SubmissionDraft {
                     "caseId",
                     "processMessage",
                     "replyOffer",
+                    "senderReference",
                     "contentId",
                     "attachments");
             String target = DestinationAccess.id(text(value, "destinationId", false));
@@ -122,7 +125,8 @@ final class SubmissionDraft {
                     name = text(value, "serviceName", false),
                     region = text(value, "region", true),
                     schema = text(value, "schemaUri", false),
-                    mime = text(value, "mimeType", false);
+                    mime = text(value, "mimeType", false),
+                    senderReference = text(value, "senderReference", true);
             var input =
                     new SubmissionInput(
                             from == null ? null : UUID.fromString(from),
@@ -136,7 +140,8 @@ final class SubmissionDraft {
                             inputs,
                             caseId == null ? null : UUID.fromString(caseId),
                             message,
-                            reply);
+                            reply,
+                            senderReference);
             return new Resolved(
                     input,
                     new Summary(
@@ -155,6 +160,7 @@ final class SubmissionDraft {
                                             reply.schemaUri().toString(),
                                             reply.mimeType(),
                                             reply.processMessages()),
+                            senderReference,
                             data.length,
                             List.copyOf(summaries)));
         } catch (SessionException e) {

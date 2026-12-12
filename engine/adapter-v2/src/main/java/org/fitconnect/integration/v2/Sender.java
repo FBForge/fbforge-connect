@@ -108,6 +108,7 @@ final class Sender {
                         ? step.setJsonData(input.data(), input.schemaUri())
                         : step.setXmlData(input.data(), input.schemaUri());
         request.preferMetadataVersion(MetadataVersion.V2);
+        if (input.senderReference() != null) request.setSenderReference(input.senderReference());
         if (input.replyOffer() != null)
             request.setReplyChannel(
                     dev.fitko.fitconnect.api.domain.model.reply.replychannel.ReplyChannel

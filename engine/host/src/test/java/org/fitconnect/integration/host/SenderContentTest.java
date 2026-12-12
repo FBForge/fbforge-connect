@@ -120,6 +120,21 @@ class SenderContentTest extends SenderTestSupport {
                     command.addProperty("apiVersion", api.wireValue());
                     command.addProperty("sessionId", session.sessionId());
                     command.addProperty("command", "prepare_send");
+                    for (String invalid :
+                            api == ApiVersion.V2
+                                    ? List.of("", " ", "x".repeat(1025), "line\nbreak")
+                                    : List.of("not-supported-on-v3")) {
+                        var malformed = draft.deepCopy();
+                        malformed.addProperty("senderReference", invalid);
+                        command.addProperty("sendDocument", malformed.toString());
+                        var denied =
+                                JsonParser.parseString(engine.handle(command.toString()))
+                                        .getAsJsonObject();
+                        assertFalse(denied.get("ok").getAsBoolean());
+                        assertEquals("invalid_submission", denied.get("error").getAsString());
+                        assertEquals(0, capture.posts);
+                    }
+                    if (api == ApiVersion.V2) draft.addProperty("senderReference", "Vorgang-Ä/123");
                     command.addProperty("sendDocument", draft.toString());
                     if (offerReply) {
                         for (String invalid :
@@ -144,6 +159,12 @@ class SenderContentTest extends SenderTestSupport {
                                     .getAsJsonObject();
                     assertTrue(prepared.get("ok").getAsBoolean(), prepared.toString());
                     var payload = prepared.getAsJsonObject("result").getAsJsonObject("data");
+                    if (api == ApiVersion.V2)
+                        assertEquals(
+                                "Vorgang-Ä/123",
+                                payload.getAsJsonObject("summary")
+                                        .get("senderReference")
+                                        .getAsString());
                     assertEquals(
                             DATA.length,
                             payload.getAsJsonObject("summary").get("dataBytes").getAsInt());
@@ -179,6 +200,22 @@ class SenderContentTest extends SenderTestSupport {
                             outcome.toString());
                     assertArrayEquals(
                             DATA, decrypt(capture.submitted.get("encryptedData").getAsString()));
+                    var metadata =
+                            JsonParser.parseString(
+                                            new String(
+                                                    decrypt(
+                                                            capture.submitted
+                                                                    .get("encryptedMetadata")
+                                                                    .getAsString()),
+                                                    StandardCharsets.UTF_8))
+                                    .getAsJsonObject();
+                    if (api == ApiVersion.V2)
+                        assertEquals(
+                                "Vorgang-Ä/123",
+                                metadata.getAsJsonObject("additionalReferenceInfo")
+                                        .get("senderReference")
+                                        .getAsString());
+                    else assertFalse(metadata.has("additionalReferenceInfo"));
                     assertFalse(
                             JsonParser.parseString(engine.handle(command.toString()))
                                     .getAsJsonObject()

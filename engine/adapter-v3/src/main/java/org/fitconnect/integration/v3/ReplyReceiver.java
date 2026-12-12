@@ -51,9 +51,11 @@ final class ReplyReceiver {
             var result = services.receiver().openReply(replyId);
             if (services.http().schemaFailed())
                 throw new SessionException(services.http().schemaFailureCode);
+            if (!result.report().acceptable())
+                throw new SessionException("verification_failed")
+                        .withDiagnostics(ReceiveDiagnostics.report(result.report()));
             if (!replyId.equals(result.id())
                     || !caseId.equals(result.caseId())
-                    || !result.report().acceptable()
                     || captured[0] == null) throw new SessionException("verification_failed");
             selected.check(
                     result.getDataSchemaUri(),
@@ -78,11 +80,10 @@ final class ReplyReceiver {
                                     item.getDescription(),
                                     stream.readNBytes(32 * 1024 * 1024 + 1)));
                 }
-            var issues = new ArrayList<ReceivedContent.Issue>();
-            for (var issue : result.report().issues())
-                issues.add(new ReceivedContent.Issue(issue.stage().name(), issue.isError()));
+            var issues =
+                    ReceiveDiagnostics.issues(
+                            result.report(), services.http().validation.reviewIssues());
             issues.add(new ReceivedContent.Issue("MALWARE_SCAN_NOT_CONFIGURED", false));
-            issues.addAll(0, services.http().validation.reviewIssues());
             var content =
                     new ReceivedReplyContent(
                             replyId,
@@ -116,7 +117,7 @@ final class ReplyReceiver {
         } catch (SessionException failure) {
             throw failure;
         } catch (Exception failure) {
-            throw new SessionException("verification_failed");
+            throw ReceiveDiagnostics.failure("verification_failed", "REPLY", failure);
         }
     }
 }

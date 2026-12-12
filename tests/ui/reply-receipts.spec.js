@@ -7,6 +7,8 @@ test('reply-receipts with synthetic native fixtures', async ({ createPage }) => 
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('http://127.0.0.1:1420/test-fixtures/reply-receipt.html');
+    // Navigation can finish before the fixture module publishes its asynchronous state.
+    await page.waitForFunction(() => window.__receiptFixture !== undefined);
     if (action === 'reject') {
       await page.locator('#reply-receipt-action').selectOption('reject');
       await page.locator('#reply-receipt-description').fill('Synthetischer Ablehnungsgrund');
@@ -60,7 +62,7 @@ for (const api of ['v2', 'v3'])
     await page.goto(`http://127.0.0.1:1420/test-fixtures/reply-receipt.html?blocked=1&api=${api}`);
     await page.getByRole('button', { name: 'Aktion vorbereiten', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Antwort annehmen?', exact: true });
-    await expect(dialog).toContainText('Die Annahme bestätigt die gesamte Antwort');
+    await expect(dialog).toContainText('Die Annahme bestätigt die gesamte Nachricht');
     await expect(
       dialog.getByRole('button', { name: 'Mit Anlagenproblemen annehmen', exact: true }),
     ).toBeVisible();
