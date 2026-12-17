@@ -1,5 +1,12 @@
 # Versionshinweise
 
+## 0.4.1
+
+- Die Updateprüfung kann neuere Versionen wieder laden. Wer mit 0.4.0
+  die Meldung über ein ungültiges Manifest erhält, installiert einmalig
+  den signierten Windows-Installer aus dem GitHub-Release 0.4.1 manuell.
+- Sicherheitsupdates für Vite, minimatch und cookie.
+
 ## 0.4.0
 
 - Bei Einreichungen über API v2 mit SDK 3.x eine optionale Absenderreferenz

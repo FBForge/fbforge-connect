@@ -7,6 +7,12 @@
 Open-Source-Desktop-Client für FIT-Connect. Kein offizielles Produkt der FITKO.
 Die [aktuelle stabile Version](https://github.com/FBForge/fbforge-connect/releases/latest) enthält die signierten Windows-Installer.
 
+## Hotfix 0.4.1
+
+Falls 0.4.0 beim Update ein ungültiges Manifest meldet, installieren Sie den
+signierten Windows-Installer für 0.4.1 einmalig manuell aus den
+[GitHub-Releases](https://github.com/FBForge/fbforge-connect/releases).
+
 ## Neuerungen in 0.4.0
 
 Neu sind geführte Integrationstests mit externen Gegenstellen, Tests aus Vorgängen,

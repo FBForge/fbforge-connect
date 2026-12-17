@@ -108,6 +108,16 @@ mod tests {
 
     use super::*;
     #[test]
+    fn updater_builder_has_the_same_endpoint_as_the_manifest_fetcher() {
+        // Tauri requires an endpoint even when restoring an already fetched release.
+        let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(
+            config["plugins"]["updater"]["endpoints"],
+            serde_json::json!([ENDPOINT])
+        );
+    }
+
+    #[test]
     fn missing_manifest_is_not_a_network_or_signature_failure() {
         assert_eq!(response_error(404, true), Some("update_feed_unavailable"));
         assert_eq!(response_error(404, false), Some("update_network_failed"));

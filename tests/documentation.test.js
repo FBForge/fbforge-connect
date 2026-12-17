@@ -30,7 +30,7 @@ test('web guide exports complete chapters with escaped executable examples', asy
     for (const topic of helpTopics) {
       const html = await readFile(join(destination, `${topic.id}.html`), 'utf8');
       assert.ok(html.includes(`https://fbforge.de/connect/hilfe/0.4/${topic.id}`));
-      assert.ok(html.includes('Anleitung für Version 0.4.0'));
+      assert.ok(html.includes('Anleitung für Version 0.4.1'));
       assert.ok(html.includes('Anleitungen im Wiki'), 'navigation must not present the wiki as 0.1 only');
       assert.ok(html.includes('<a href="/connect">FBForge Connect</a>'));
       assert.ok(!html.includes('>Connect</a>'));
@@ -77,7 +77,7 @@ test('wiki guide exports the same steps, examples and images into versioned chap
       assert.ok(index.includes(`](0.4-${topic.id})`));
       assert.ok(sidebar.includes(`](0.4-${topic.id})`));
       const markdown = await readFile(join(destination, `0.4-${topic.id}.md`), 'utf8');
-      assert.ok(markdown.includes('Anleitung für Version 0.4.0'));
+      assert.ok(markdown.includes('Anleitung für Version 0.4.1'));
       for (const text of [topic.intro, ...topic.steps, ...topic.notes]) assert.ok(markdown.includes(text));
       for (const example of topic.examples || []) assert.ok(markdown.includes(example.content));
       for (const picture of [topic, ...(topic.illustrations || [])]) {

@@ -70,7 +70,7 @@ pub async fn check_application_update(
                 release.version.pre.is_empty() && release.version > current
             })
             .build()
-            .map_err(|_| "update_manifest_invalid")?
+            .map_err(|_| "update_not_configured")?
             .restore_update(raw)
             .map_err(|_| "update_manifest_invalid")
     }
