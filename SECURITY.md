@@ -124,10 +124,10 @@ Lockfiles und Actions-Versionen bleiben festgelegt. JDK, WebView2, Maven-Buildpl
 und die gebündelte ClamAV-Engine sind durch diesen Paketabgleich nicht bewertet.
 
 - Die bisherigen Werkzeugbefunde `GHSA-g3hv-75wg-m249` für `minimatch 10.2.6`
-  und `GHSA-3g3m-2fjr-6pw4` für `glob 13.0.6` sind im aktuellen Werkzeugbaum
-  durch die festgelegten Versionen `minimatch 11.0.8` und `glob 14.0.6` behoben.
-  Die vollständige CI einschließlich Abdeckungswerkzeugen bestand mit diesen
-  Versionen. Der npm-Abgleich bewertet weder Maven- noch Rust-Abhängigkeiten.
+  und `GHSA-3g3m-2fjr-6pw4` für `glob 13.0.6` bleiben mit `minimatch 11.0.13`
+  und `glob 14.0.6` behoben. Version 0.4.1 aktualisiert außerdem den
+  Entwicklungsserver auf Vite 8.4.4 und semver auf 7.8.6.
+  Der npm-Abgleich bewertet weder Maven- noch Rust-Abhängigkeiten.
 - `serde_json` wurde nach Freigabe gezielt von 1.0.154 auf 1.0.157 aktualisiert.
   [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)
   betrifft das Einlesen manipulierter JSON-Daten mit aktiver `raw_value`-Funktion,
@@ -146,12 +146,14 @@ und die gebündelte ClamAV-Engine sind durch diesen Paketabgleich nicht bewertet
   von `Url::origin()` oder `url::quirks::origin()` gefunden. Ein erreichbarer
   Windows-Angriffspfad ist damit nicht belegt. Bei Updates erneut prüfen.
 - Die [Cookie-Meldung](https://github.com/rwf2/cookie-rs/security/advisories/GHSA-8wcq-xq25-7fhm)
-  für 0.18.2 schließt Windows ausdrücklich aus. Der Hinweis zu `rustix 1.1.5`
+  für 0.18.2 schließt Windows ausdrücklich aus. Ab 0.4.1 verwenden wir cookie 0.18.4. Der Hinweis zu `rustix 1.1.5`
   betrifft Unix-Attribute und erscheint nicht im aufgelösten Windows-Zielbaum.
   `chrono` ist auf beiden geprüften Zielen inaktiv.
 - Der aktuelle OSV-Bereich für `GHSA-qwgh-2vcv-g2f7` umfasst
   `block-buffer >=0.11.0,<0.12.1`. Die verwendete Version 0.10.4 hat kein Match mehr.
 - Linux-RustSec-Hinweise für `glib`, `proc-macro-error`, `zbus_names`, `zvariant` und
   `zvariant_derive` bleiben offen. Diese Pakete werden im Windows-Build nicht verwendet.
+  Für glib 0.18.5 aus dem GTK-3-Abhängigkeitsbaum von Tauri gibt es für
+  Dependabot #1 keine korrigierte 0.18.x-Version.
   Linux wird derzeit nicht unterstützt. Diese Einordnung wurde anhand der
   aufgelösten Zielbäume erneuert und ersetzt keinen Windows-Lauf.
