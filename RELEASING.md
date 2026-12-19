@@ -1,29 +1,16 @@
 # Release vorbereiten und veröffentlichen
 
-[0.3.0](https://github.com/FBForge/fbforge-connect/releases/tag/v0.3.0) enthält auch
-die ursprünglich für 0.2.1 vorgesehenen Korrekturen. Der
-[Prüfbericht](docs/design-review/README.md) nennt Quellstände, erfolgreiche Läufe
-und verbleibende Prüfgrenzen. Der folgende Ablauf gilt für künftige Releases.
-Ein erfolgreicher Branch-Test ersetzt keine Freigabe des endgültigen Main-Pakets.
+Der [Abnahmebericht](docs/design-review/README.md) verknüpft die Nachweise
+für 0.4.1. Für jede neue Version Windows-Validierung, Live-Abnahme und
+Signierung an denselben vollständigen Commit binden.
 
-Der lokale Reparatur- und Teststand für 0.4.0 ist in
-[docs/plans/RELEASE_0.4.0_STABILIZATION.md](docs/plans/RELEASE_0.4.0_STABILIZATION.md) beschrieben.
+## Upgrade und Regressionen
 
-Version 0.4.0
-enthält die SenderReference-Erweiterung für API v2 und die Korrekturen der
-Beispielerzeugung. Browser-Fixtures
-prüfen die neuen Integrationstests mit fiktiven Daten. Vor der Freigabe müssen
-dieselben Abläufe am Windows-Kandidaten mit echten TEST-Zugängen abgenommen werden.
-Dabei auch eine v2/v3-Testserie nach einem Neustart öffnen, gespeicherte Abweichungen
-wiederfinden und mehrere unterschiedliche Antworten nach der Annahme im selben
-Vorgang nachweisen. Prozessnachrichten bleiben v3 vorbehalten. Alle Serienstarts
-und Schreibaktionen müssen weiterhin ausdrücklich erfolgen.
-
-Im installierten v2-Durchlauf eine fiktive Absenderreferenz eintragen, ihren Wert
-in der Versandbestätigung prüfen und aus den empfangenen, entschlüsselten
-`metadata.json` wieder auslesen. Die regulären Generator- und Browserregressionen
-prüfen die Beispielerzeugung. Ein separater Windows-Test der beiden externen
-Schema-URLs gehört für 0.4.0 nicht zum vereinbarten Abnahmeumfang.
+Im installierten Client eine v2/v3-Testserie nach einem Neustart öffnen,
+gespeicherte Abweichungen prüfen und mehrere Antworten im selben Vorgang
+nachweisen. Bei v2 die Absenderreferenz in der Versandbestätigung mit der
+entschlüsselten `metadata.json` vergleichen. Prozessnachrichten bleiben v3
+vorbehalten. Serienstarts und Schreibaktionen ausdrücklich bestätigen.
 
 Der Upgrade-Test darf für die veröffentlichte 0.3.0 auf das dauerhaft gespeicherte
 Release-Paket zurückgreifen, wenn dessen Actions-Kopie abgelaufen oder gelöscht
@@ -178,7 +165,12 @@ Standard: `%LOCALAPPDATA%\FBForge\signing\connect-updater.key`. Ein nicht leeres
 Passwort vergeben und beides sicher sichern. Nur den öffentlichen Prüfschlüssel
 in Git übernehmen. Die zusätzliche `.pub` neben dem privaten Schlüssel ist beabsichtigt.
 
-Für den interaktiven Runner das Passwort nur als Prozessvariable bereitstellen:
+Bei `update_signing_setup_required` im Konto des Runners prüfen, ob der private
+Schlüssel am konfigurierten Pfad liegt und `desktop/update-public-key.txt` den
+öffentlichen Schlüssel enthält. Den Runner aus dem Verzeichnis mit `run.cmd`
+neu starten, damit er das Passwort als Prozessvariable erhält. Weder Schlüssel
+noch Passwort ausgeben.
+
 
 ```powershell
 $secureUpdatePassword = Read-Host 'Passwort des Update-Signaturschlüssels' -AsSecureString
@@ -213,7 +205,7 @@ Privaten Schlüssel und Passwort nie in Git, Transkripte oder Artefakte überneh
 3. Den gesamten Lauf einschließlich `verify-package` abwarten. Geprüft werden App,
    Deinstallationsprogramm, Setup, Zeitstempel, Installation und Upgrade.
 4. Einen unveröffentlichten stabilen Release-Entwurf der freizugebenden Version,
-   beispielsweise `0.4.0` mit Tag `v0.4.0`, und
+   beispielsweise `0.4.1` mit Tag `v0.4.1`, und
    geprüftem Main-SHA vorbereiten. Beschreibung aus `RELEASE_NOTES.md` übernehmen.
 5. `Attach verified candidate to draft` mit Signierlauf-ID, Commit, Installer-SHA-256,
    Version und Entwurfs-ID ausführen. Zuordnung und Herkunft werden geprüft.
@@ -275,23 +267,18 @@ endgültigen signierten Pakets.
 ## Anleitung, Website und Aufräumen
 
 Exporte nach [CONTRIBUTING.md](CONTRIBUTING.md#anleitung-pflegen) erzeugen. Die
-[0.3-Anleitung](https://fbforge.de/connect/hilfe/0.3/start) liegt auf Website-Main.
-Bei der HTTP-Prüfung am 11. Dezember 2026 lieferten jedoch sowohl `/connect`
-als auch die bekannten 0.3-/0.4-Hilfeeinstiege HTTP 404. Die Startseite antwortete
-mit HTTP 200. Vor Veröffentlichung die öffentliche Auslieferung der Produktseite,
-des Hilfeeinstiegs und aller versionsgebundenen App-Links erneut prüfen.
-Die 0.4-Anleitung wird aus diesem Branch exportiert. Vor Freigabe von 0.4.0
-unter `/connect/hilfe/0.4` im Website-Repository bereitstellen und alle Kapitel
-einschließlich `tests` prüfen. Bis dahin bleibt die öffentliche 0.3-Anleitung
-der Einstieg für die veröffentlichte App.
-Bei Änderungen Website und Wiki im Browser prüfen. Ältere Anleitungen erhalten.
-Bei künftigen Veröffentlichungen vorbereitende Kennzeichnungen im Hilfe-Einstieg
-des Website-Repositories entfernen. Die Versions- und Downloadmetadaten werden automatisch aktualisiert.
-Bis zur Veröffentlichung zeigen Download und Metadaten auf das tatsächlich
-veröffentlichte Paket. Danach übernimmt `Update project information` die neuen
-Metadaten und den tatsächlichen Installer-Link. Main-Pushes können bei aktiviertem
-`DEPLOY_ENABLED` ein Deployment auslösen, daher Produktionseinstellungen prüfen.
-Keine echten Zugangsdaten oder Antragsdaten auf Bildern.
+[0.4-Anleitung](https://fbforge.de/connect/hilfe/0.4/start) und das
+[Wiki](https://github.com/FBForge/fbforge-connect/wiki/Version-0.4) aus
+dem freigegebenen Quellstand aktualisieren. Ältere Kapitel erhalten.
+Im Website-Repository die Versionsangabe des Imports und den Suchindex prüfen.
+Nur fiktive Daten in Beispielen und Bildern verwenden.
+
+Nach Veröffentlichung im Website-Repository `Update project information`
+ausführen oder den geplanten Lauf abwarten. Der Workflow übernimmt die
+Release-Metadaten und kann ein Deployment starten. Anschließend auf der
+[Produktseite](https://fbforge.de/connect) Standard- und Offline-Download,
+Prüfsummen und Versionsnummer mit dem GitHub-Release vergleichen.
+Den Hilfeeinstieg und alle von der App verlinkten Kapitel prüfen.
 
 Nach Abnahme überholte Actions-Läufe und nach Übernahme nicht benötigte Branches
 entfernen. Erfolgreiche Nachweise, Signierläufe und benötigte Upgrade-Paketquellen
