@@ -103,18 +103,14 @@ und signierte Update-Abnahme: [RELEASING.md](RELEASING.md#update-signierung-einm
 
 ## Bekannte Abhängigkeitsbefunde
 
-Stand des Abgleichs: 11. Dezember 2026. `npm audit --omit=dev` meldet für den
-aktuellen Lockfile keine bekannten npm-Schwachstellen in Laufzeitabhängigkeiten.
-Die Entwicklungsabhängigkeit `cross-spawn` wurde gezielt von 7.0.6 auf 7.1.1
-aktualisiert. Damit entfallen die npm-Befunde `GHSA-ghv9-86vm-4v8m`,
-`GHSA-m6qr-m48x-3xhh` und `GHSA-w3gc-668g-rf8f` zur Windows-Befehlsausführung.
-Der vollständige npm-Abgleich meldet zwölf niedrige Befunde und keine mittleren,
-hohen oder kritischen Befunde. Sie betreffen `minimatch`
-([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)) und
-davon abhängige Entwicklungswerkzeuge. Eine ausnutzbare Eingabe im konkreten
-Buildablauf ist damit nicht belegt.
+Am 19. Dezember 2026 meldete `npm audit` für das Lockfile von 0.4.1
+einschließlich der Entwicklungswerkzeuge keine bekannten Schwachstellen.
+Für spätere Prüfungen den Befehl im Projektstamm erneut ausführen.
+Die verbleibende Dependabot-Meldung zu `glib` betrifft den Linux-Zielbaum.
 
-34 Paket-/Versionspaare aus den frisch gebauten Maven-Laufzeitarchiven wurden
+### Frühere Prüfungen und ihre Grenzen
+
+Beim Abgleich vom 11. Dezember 2026 wurden 34 Paket-/Versionspaare aus den Maven-Laufzeitarchiven
 gegen OSV abgeglichen, einschließlich SDK 3.6.1/4.0.1. Es gab keine Treffer.
 Alle 521 Registry-Paare des Rust-Lockfiles wurden ebenfalls abgeglichen und
 anschließend die Windows- und Linux-Zielbäume mit normalen und Build-Abhängigkeiten
@@ -146,10 +142,11 @@ und die gebündelte ClamAV-Engine sind durch diesen Paketabgleich nicht bewertet
   von `Url::origin()` oder `url::quirks::origin()` gefunden. Ein erreichbarer
   Windows-Angriffspfad ist damit nicht belegt. Bei Updates erneut prüfen.
 - Die [Cookie-Meldung](https://github.com/rwf2/cookie-rs/security/advisories/GHSA-8wcq-xq25-7fhm)
-  für 0.18.2 schließt Windows ausdrücklich aus. Ab 0.4.1 verwenden wir cookie 0.18.4. Der Hinweis zu `rustix 1.1.5`
+  für 0.18.2 schließt Windows ausdrücklich aus. Ab 0.4.1 verwenden wir cookie 0.18.4.
+  Der Hinweis zu `rustix 1.1.5`
   betrifft Unix-Attribute und erscheint nicht im aufgelösten Windows-Zielbaum.
   `chrono` ist auf beiden geprüften Zielen inaktiv.
-- Der aktuelle OSV-Bereich für `GHSA-qwgh-2vcv-g2f7` umfasst
+- Der damals geprüfte OSV-Bereich für `GHSA-qwgh-2vcv-g2f7` umfasst
   `block-buffer >=0.11.0,<0.12.1`. Die verwendete Version 0.10.4 hat kein Match mehr.
 - Linux-RustSec-Hinweise für `glib`, `proc-macro-error`, `zbus_names`, `zvariant` und
   `zvariant_derive` bleiben offen. Diese Pakete werden im Windows-Build nicht verwendet.

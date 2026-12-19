@@ -2,10 +2,14 @@
 
 ## 0.4.1
 
-- Die Updateprüfung kann neuere Versionen wieder laden. Wer mit 0.4.0
-  die Meldung über ein ungültiges Manifest erhält, installiert einmalig
-  den signierten Windows-Installer aus dem GitHub-Release 0.4.1 manuell.
-- Sicherheitsupdates für Vite, minimatch und cookie.
+Veröffentlicht am 18. Dezember 2026 für Windows x64.
+[Installer und Prüfsummen](https://github.com/FBForge/fbforge-connect/releases/tag/v0.4.1)
+
+- Der Updater verwendet den konfigurierten GitHub-Endpunkt. Ein Fehler bei
+  der Einrichtung wird als Konfigurationsfehler gemeldet.
+- Meldet 0.4.0 ein ungültiges Manifest, schließen Sie die App und installieren
+  Sie das signierte Windows-Setup einmalig über die vorhandene Version.
+- Sicherheitsupdates für Vite, minimatch, semver und cookie.
 
 ## 0.4.0
 

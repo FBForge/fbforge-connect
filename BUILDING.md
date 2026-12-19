@@ -14,7 +14,7 @@ Das Desktop-Paket wird auf Windows x64 gebaut. Frontend, Java-Engine und isolier
 Maven wird durch den mitgelieferten Wrapper geladen. Für den ersten Build ist Internet erforderlich. Zugangsdaten zu FIT-Connect oder ein Signaturzertifikat sind zum Bauen und für die lokalen Tests nicht erforderlich.
 
 Die folgenden Befehle bauen den ausgecheckten Stand. Veröffentlichte Versionen lassen sich nach dem
-Klonen über ihren Release-Tag auschecken, zum Beispiel mit `git switch --detach v0.3.0`.
+Klonen über ihren Release-Tag auschecken, zum Beispiel mit `git switch --detach v0.4.1`.
 Main enthält den aktuellen Quellstand. Neue Entwicklung liegt auf dem jeweiligen Arbeitsbranch.
 
 ## Windows
@@ -27,7 +27,7 @@ Windows-Verzeichnis statt direkt unter `\\wsl.localhost\...`.
 ```powershell
 git clone https://github.com/FBForge/fbforge-connect.git
 cd fbforge-connect
-# Für den veröffentlichten Stand: git switch --detach v0.3.0
+# Für den veröffentlichten Stand: git switch --detach v0.4.1
 rustup toolchain install 1.99.0 --profile minimal --component rustfmt
 npm ci --ignore-scripts
 .\engine\mvnw.cmd -f engine/pom.xml --batch-mode verify
@@ -74,8 +74,8 @@ npm run desktop:build:offline -- -- --locked
 ```
 
 Der erste Rust-Release-Build kompiliert sämtliche Abhängigkeiten und kann lange dauern.
-Auch die letzte Anzeige `487/488` kann mehrere Minuten stehen bleiben, während Rust
-optimiert und verlinkt. Die Zahl zählt Aufgaben, keine Zeitanteile. Den Build-Ordner
+Auch der letzte Schritt kann mehrere Minuten dauern, während Rust
+optimiert und verlinkt. Der Fortschritt zählt Aufgaben, keine Zeitanteile. Den Build-Ordner
 für Folgebuilds behalten. Das Laden der WebView2-Dateien benötigt zusätzlich Zeit. Beide Varianten verwenden dasselbe Ausgabeverzeichnis. Benötigte Pakete vor dem nächsten Build an einen anderen Ort kopieren.
 
 Für normale Entwicklungsbuilds den öffentlichen Projekt-Prüfschlüssel beibehalten.

@@ -21,6 +21,9 @@ einreichen. Vor größeren Änderungen ein Issue öffnen. Beiträge stehen unter
 - Tastatur, Fokus und verständliche Fehlermeldungen berücksichtigen. Oberfläche und
   Hilfe verwenden die Sie-Anrede. Produktname: **FBForge Connect**.
 - Keine Secrets, privaten Schlüssel oder echten Antragsdaten in Git, Logs und Bildern.
+- Vor dem Commit mit `git var GIT_AUTHOR_IDENT` und `git var GIT_COMMITTER_IDENT`
+  prüfen, welche Namen und Adressen öffentlich erscheinen. Bei Bedarf die eigene
+  GitHub-Noreply-Adresse mit `git config --local user.email "<GitHub-Noreply-Adresse>"` im Projekt setzen.
 - Commits nach `type(scope): imperative description` benennen. Scope optional.
   `fix` für Fehlerkorrekturen, `feat` für Funktionen, `docs` für Dokumentation und
   `chore(deps)` für reine Abhängigkeitsupdates. Beschreibungen kurz und sachlich halten.
@@ -90,9 +93,9 @@ Markdown-Änderungen erhalten nur einen Statuslauf, `docs/guide/` eine Exportpr�
 
 Codeprüfungen erzeugen HTML-Abdeckungsberichte als Actions-Artefakte und eine Zusammenfassung.
 Die normale CI misst Node, Browser, Java sowie isolierte und vollständige native Windows-Verträge.
-Die Windows-Validierung ergänzt Installation, Upgrade und NVDA.
-
 Die Windows-Validierung prüft Paket, Installation, Profilerhalt, NVDA und lesende
-TEST-Aufrufe. `upgrade_run` wählt ein geprüftes signiertes Vorgängerpaket.
-Ohne diese Eingabe wird dieselbe Version erneut installiert. Den schreibenden
-TEST-Nachrichtenfluss separat nach [RELEASING.md](RELEASING.md#live-abnahme) prüfen.
+TEST-Aufrufe. Mit `upgrade_run` wählen Sie einen erfolgreichen Signierlauf als
+Vorgänger. Bei gesetztem `expected_commit` ohne `upgrade_run` sucht der Workflow
+den letzten geeigneten Signierlauf. Ohne beide Eingaben prüft er die erneute
+Installation derselben Version. Den schreibenden TEST-Nachrichtenfluss separat
+nach [RELEASING.md](RELEASING.md#live-abnahme) prüfen.

@@ -107,7 +107,12 @@ Verbindungsdaten und private Schlüssel werden nicht übernommen. Erst die
 ## Anwendungsupdates ab 0.3.0
 
 Die Updatesuche ist unabhängig von der FIT-Connect-Engine und verwendet eigene
-native Befehle. Der Renderer erhält nur begrenzte Statusdaten und kann weder
+native Befehle. Der Endpunkt in `desktop/tauri.conf.json` muss mit `ENDPOINT`
+in `desktop/src/update_policy.rs` übereinstimmen. Tauri benötigt ihn auch dann,
+wenn `restore_update` ein bereits geladenes Manifest übernimmt. Ein Regressionstest
+in `update_policy.rs` prüft diese Übereinstimmung.
+
+Der Renderer erhält nur begrenzte Statusdaten und kann weder
 Downloadpfad, Prüfschlüssel noch Installerargumente vorgeben. `update_policy.rs`
 prüft Ziel, Version und die Minisign-Signatur samt Versionsbindung;
 `update_transport.rs` begrenzt HTTPS-Abrufe und Weiterleitungen.

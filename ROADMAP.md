@@ -1,16 +1,9 @@
 # Weitere Planung
 
-## 0.4.0
+Die [Versionshinweise](RELEASE_NOTES.md) dokumentieren veröffentlichte Funktionen.
+Für die folgenden Vorhaben stehen noch keine Termine fest.
 
-Version 0.4.0 erweitert die vorhandenen Testfunktionen um geführte Abläufe,
-Tests aus Vorgängen, variable Daten und Datensätze, gezielte Erwartungen,
-einen begrenzten Wartemodus sowie den Vergleich gespeicherter Durchläufe.
-Testserien kombinieren Datensätze und API-Versionen. Unterschiede bleiben im
-Prüfverlauf erhalten. Fachliche Dialoge unterstützen mehrere Antworten im selben Vorgang.
-Die [Versionshinweise](RELEASE_NOTES.md) beschreiben den Umfang. Veröffentlichung
-setzt die Abnahme des endgültigen Releasekandidaten voraus.
-
-## Später
+## Mögliche Erweiterungen
 
 - macOS und Linux nach eigener Prüfung von Paketierung, Installation und
   geschützter Speicherung unterstützen. Kein unverschlüsselter Ersatzspeicher.
